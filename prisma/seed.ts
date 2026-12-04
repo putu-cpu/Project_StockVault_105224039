@@ -1,6 +1,7 @@
 import "dotenv/config";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "../src/generated/prisma/client";
+import { demoPasswordHashes } from "../src/data/demoCredentials";
 
 const connectionString = process.env.DATABASE_URL;
 
@@ -72,14 +73,79 @@ async function main() {
     });
   }
 
-  const [supplierCount, hotelCount, productCount] = await Promise.all([
+  const sellerUser = await prisma.user.upsert({
+    where: { email: "seller@alamzempol.com" },
+    update: {},
+    create: {
+      email: "seller@alamzempol.com",
+      name: "Admin CV. Alam Zempol",
+      passwordHash: demoPasswordHashes["seller@alamzempol.com"],
+      role: "SELLER",
+      supplierId: supplier.id,
+    },
+  });
+
+  const primaryHotel = await prisma.hotel.findUnique({
+    where: { slug: "grand-hyatt" },
+    select: { id: true },
+  });
+
+  const soapProduct = await prisma.product.findUnique({
+    where: {
+      supplierId_sku: {
+        supplierId: supplier.id,
+        sku: "soap-natural-100",
+      },
+    },
+  });
+
+  if (primaryHotel && soapProduct) {
+    const seedTransaction = await prisma.transaction.upsert({
+      where: { reference: "TRX-SEED-001" },
+      update: {},
+      create: {
+        reference: "TRX-SEED-001",
+        supplierId: supplier.id,
+        hotelId: primaryHotel.id,
+        createdById: sellerUser.id,
+        contractDurationMonths: 3,
+        status: "ACTIVE",
+        deliveryStatus: "DELIVERED",
+      },
+    });
+
+    await prisma.transactionItem.upsert({
+      where: {
+        transactionId_productId: {
+          transactionId: seedTransaction.id,
+          productId: soapProduct.id,
+        },
+      },
+      update: {},
+      create: {
+        transactionId: seedTransaction.id,
+        productId: soapProduct.id,
+        skuSnapshot: soapProduct.sku,
+        nameSnapshot: soapProduct.name,
+        categorySnapshot: soapProduct.category,
+        sizeSnapshot: soapProduct.size,
+        unitPriceSnapshot: soapProduct.unitPrice,
+        quantitySent: 20,
+        quantityReceived: 20,
+        remainingStock: 12,
+      },
+    });
+  }
+
+  const [supplierCount, hotelCount, productCount, transactionItemCount] = await Promise.all([
     prisma.supplier.count({ where: { slug: "alam-zempol" } }),
     prisma.hotel.count({ where: { slug: { in: hotels.map((hotel) => hotel.slug) } } }),
     prisma.product.count({ where: { supplierId: supplier.id } }),
+    prisma.transactionItem.count(),
   ]);
 
   console.log(
-    `Seed selesai. Data seed saat ini: ${supplierCount} supplier, ${hotelCount} hotel, ${productCount} produk.`,
+    `Seed selesai. Data seed saat ini: ${supplierCount} supplier, ${hotelCount} hotel, ${productCount} produk, ${transactionItemCount} transaction item.`,
   );
 }
 

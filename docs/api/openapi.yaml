@@ -1,0 +1,586 @@
+openapi: 3.1.0
+info:
+  title: LockFaktur Products API
+  version: 1.0.0
+  description: >
+    RESTful API untuk pengelolaan katalog produk konsinyasi (`Product`) dan
+    relasi item transaksi (`TransactionItem`) pada aplikasi LockFaktur.
+  license:
+    name: MIT
+    url: https://opensource.org/licenses/MIT
+servers:
+  - url: /api/v1
+    description: Server API v1 lokal (Next.js App Router)
+security: []
+tags:
+  - name: Products
+    description: Operasi koleksi, detail, pembaruan parsial, penghapusan, dan relasi item transaksi untuk resource Product.
+paths:
+  /products:
+    get:
+      tags:
+        - Products
+      summary: Daftar produk dengan filter dan pagination
+      description: >
+        Mengambil daftar produk beserta metadata pagination menggunakan transaksi
+        Prisma (`findMany` dan `count`).
+      operationId: listProducts
+      parameters:
+        - name: halaman
+          in: query
+          description: Nomor halaman (dimulai dari 1).
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+        - name: batas
+          in: query
+          description: Jumlah item per halaman (maksimum 50).
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 50
+            default: 10
+        - name: category
+          in: query
+          description: Filter berdasarkan kategori produk.
+          required: false
+          schema:
+            $ref: "#/components/schemas/ProductCategory"
+        - name: isActive
+          in: query
+          description: Filter status aktif produk (`true` atau `false`).
+          required: false
+          schema:
+            type: boolean
+        - name: supplierId
+          in: query
+          description: Filter berdasarkan ID supplier (CUID).
+          required: false
+          schema:
+            $ref: "#/components/schemas/Cuid"
+        - name: q
+          in: query
+          description: Kata kunci pencarian pada `name` atau `sku` (case-insensitive).
+          required: false
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 100
+      responses:
+        "200":
+          description: Daftar produk berhasil diambil.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProductListResponse"
+        "400":
+          $ref: "#/components/responses/BadRequestProblem"
+        "500":
+          $ref: "#/components/responses/InternalErrorProblem"
+    post:
+      tags:
+        - Products
+      summary: Membuat produk baru
+      description: >
+        Menambahkan produk baru ke katalog. Jika `supplierId` tidak dikirim,
+        endpoint menggunakan supplier default `alam-zempol`. Jika `sku` tidak
+        dikirim, server menghasilkan SKU otomatis.
+      operationId: createProduct
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ProductCreateInput"
+            example:
+              name: Lavender Bath Salt 250g
+              category: BODY CARE
+              size: 250g
+              unitPrice: 68000
+      responses:
+        "201":
+          description: Produk berhasil dibuat.
+          headers:
+            Location:
+              description: URI relatif resource produk yang baru dibuat.
+              required: true
+              schema:
+                type: string
+                example: /api/v1/products/cm1234567890abcdefghijklm
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProductSingleResponse"
+        "400":
+          $ref: "#/components/responses/BadRequestProblem"
+        "404":
+          $ref: "#/components/responses/NotFoundProblem"
+        "409":
+          $ref: "#/components/responses/ConflictProblem"
+        "422":
+          $ref: "#/components/responses/ValidationProblem"
+        "500":
+          $ref: "#/components/responses/InternalErrorProblem"
+
+  /products/{id}:
+    parameters:
+      - $ref: "#/components/parameters/ProductId"
+    get:
+      tags:
+        - Products
+      summary: Mengambil detail satu produk
+      description: Mengembalikan detail satu produk berdasarkan ID CUID.
+      operationId: getProductById
+      responses:
+        "200":
+          description: Detail produk ditemukan.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProductSingleResponse"
+        "400":
+          $ref: "#/components/responses/BadRequestProblem"
+        "404":
+          $ref: "#/components/responses/NotFoundProblem"
+        "500":
+          $ref: "#/components/responses/InternalErrorProblem"
+    patch:
+      tags:
+        - Products
+      summary: Memperbarui sebagian field produk
+      description: >
+        Memperbarui satu atau lebih field produk. Body kosong (`{}`) atau field
+        yang tidak valid ditolak dengan status 422.
+      operationId: updateProduct
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ProductPatchInput"
+            example:
+              unitPrice: 72000
+      responses:
+        "200":
+          description: Produk berhasil diperbarui.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProductSingleResponse"
+        "400":
+          $ref: "#/components/responses/BadRequestProblem"
+        "404":
+          $ref: "#/components/responses/NotFoundProblem"
+        "409":
+          $ref: "#/components/responses/ConflictProblem"
+        "422":
+          $ref: "#/components/responses/ValidationProblem"
+        "500":
+          $ref: "#/components/responses/InternalErrorProblem"
+    delete:
+      tags:
+        - Products
+      summary: Menghapus produk yang tidak berelasi
+      description: >
+        Menghapus produk berdasarkan ID CUID. Jika produk masih dirujuk oleh
+        `TransactionItem` (`onDelete: Restrict`), operasi ditolak dengan 409.
+      operationId: deleteProduct
+      responses:
+        "204":
+          description: Produk berhasil dihapus tanpa isi response.
+        "400":
+          $ref: "#/components/responses/BadRequestProblem"
+        "404":
+          $ref: "#/components/responses/NotFoundProblem"
+        "409":
+          $ref: "#/components/responses/ConflictProblem"
+        "500":
+          $ref: "#/components/responses/InternalErrorProblem"
+
+  /products/{id}/transaction-items:
+    parameters:
+      - $ref: "#/components/parameters/ProductId"
+    get:
+      tags:
+        - Products
+      summary: Daftar item transaksi milik produk
+      description: >
+        Mengambil seluruh `TransactionItem` yang berelasi dengan satu `Product`
+        beserta ringkasan `Transaction` terkait.
+      operationId: listProductTransactionItems
+      responses:
+        "200":
+          description: Daftar item transaksi untuk produk berhasil diambil.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProductTransactionItemListResponse"
+        "400":
+          $ref: "#/components/responses/BadRequestProblem"
+        "404":
+          $ref: "#/components/responses/NotFoundProblem"
+        "500":
+          $ref: "#/components/responses/InternalErrorProblem"
+
+components:
+  parameters:
+    ProductId:
+      name: id
+      in: path
+      required: true
+      description: ID unik produk dalam format CUID.
+      schema:
+        $ref: "#/components/schemas/Cuid"
+
+  responses:
+    BadRequestProblem:
+      description: Permintaan tidak valid (JSON rusak, query invalid, atau format ID salah).
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/ProblemDetails"
+    NotFoundProblem:
+      description: Resource tidak ditemukan.
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/ProblemDetails"
+    ConflictProblem:
+      description: "Konflik data atau aturan integritas relasi (`P2002` / `P2003` / `onDelete: Restrict`)."
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/ProblemDetails"
+    ValidationProblem:
+      description: Validasi isi payload gagal (Unprocessable Entity).
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/ProblemDetails"
+    InternalErrorProblem:
+      description: Terjadi kesalahan internal pada server.
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/ProblemDetails"
+
+  schemas:
+    Cuid:
+      type: string
+      pattern: "^[cC][0-9a-z]{6,}$"
+      description: Identifier CUID yang dihasilkan oleh Prisma.
+      example: cm1234567890abcdefghijklm
+
+    ProductCategory:
+      type: string
+      enum:
+        - SOAP
+        - FACE CARE
+        - BODY CARE
+        - HAIR CARE
+        - AROMA
+      description: Kategori produk yang didukung pada katalog LockFaktur.
+
+    Product:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - supplierId
+        - sku
+        - name
+        - category
+        - size
+        - unitPrice
+        - isActive
+        - createdAt
+        - updatedAt
+      properties:
+        id:
+          $ref: "#/components/schemas/Cuid"
+        supplierId:
+          $ref: "#/components/schemas/Cuid"
+        sku:
+          type: string
+          maxLength: 64
+          example: soap-natural-100
+        name:
+          type: string
+          minLength: 3
+          maxLength: 120
+          example: Natural Soap 100g
+        category:
+          $ref: "#/components/schemas/ProductCategory"
+        size:
+          type: string
+          minLength: 1
+          maxLength: 40
+          example: 100g
+        unitPrice:
+          type: integer
+          minimum: 1
+          maximum: 2147483647
+          example: 42000
+        isActive:
+          type: boolean
+          example: true
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+
+    ProductCreateInput:
+      type: object
+      additionalProperties: false
+      required:
+        - name
+        - category
+        - size
+        - unitPrice
+      properties:
+        supplierId:
+          $ref: "#/components/schemas/Cuid"
+        sku:
+          type: string
+          minLength: 1
+          maxLength: 64
+        name:
+          type: string
+          minLength: 3
+          maxLength: 120
+        category:
+          $ref: "#/components/schemas/ProductCategory"
+        size:
+          type: string
+          minLength: 1
+          maxLength: 40
+        unitPrice:
+          type: integer
+          minimum: 1
+          maximum: 2147483647
+        isActive:
+          type: boolean
+
+    ProductPatchInput:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        sku:
+          type: string
+          minLength: 1
+          maxLength: 64
+        name:
+          type: string
+          minLength: 3
+          maxLength: 120
+        category:
+          $ref: "#/components/schemas/ProductCategory"
+        size:
+          type: string
+          minLength: 1
+          maxLength: 40
+        unitPrice:
+          type: integer
+          minimum: 1
+          maximum: 2147483647
+        isActive:
+          type: boolean
+
+    PaginationMeta:
+      type: object
+      additionalProperties: false
+      required:
+        - halaman
+        - batas
+        - total
+        - totalHalaman
+      properties:
+        halaman:
+          type: integer
+          minimum: 1
+        batas:
+          type: integer
+          minimum: 1
+          maximum: 50
+        total:
+          type: integer
+          minimum: 0
+        totalHalaman:
+          type: integer
+          minimum: 0
+
+    ProductListResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - data
+        - meta
+      properties:
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/Product"
+        meta:
+          $ref: "#/components/schemas/PaginationMeta"
+
+    ProductSingleResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - data
+      properties:
+        data:
+          $ref: "#/components/schemas/Product"
+
+    TransactionSummary:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - reference
+        - status
+        - deliveryStatus
+      properties:
+        id:
+          $ref: "#/components/schemas/Cuid"
+        reference:
+          type: string
+          example: TRX-2026-001
+        status:
+          type: string
+          example: PENDING
+        deliveryStatus:
+          type: string
+          example: PREPARING
+
+    ProductTransactionItem:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - transactionId
+        - productId
+        - skuSnapshot
+        - nameSnapshot
+        - categorySnapshot
+        - sizeSnapshot
+        - unitPriceSnapshot
+        - quantitySent
+        - quantityReceived
+        - remainingStock
+        - remainingStockCountedAt
+        - createdAt
+        - updatedAt
+        - transaction
+      properties:
+        id:
+          $ref: "#/components/schemas/Cuid"
+        transactionId:
+          $ref: "#/components/schemas/Cuid"
+        productId:
+          $ref: "#/components/schemas/Cuid"
+        skuSnapshot:
+          type: string
+        nameSnapshot:
+          type: string
+        categorySnapshot:
+          type: string
+        sizeSnapshot:
+          type: string
+        unitPriceSnapshot:
+          type: integer
+        quantitySent:
+          type: integer
+        quantityReceived:
+          type:
+            - integer
+            - "null"
+        remainingStock:
+          type:
+            - integer
+            - "null"
+        remainingStockCountedAt:
+          type:
+            - string
+            - "null"
+          format: date-time
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+        transaction:
+          $ref: "#/components/schemas/TransactionSummary"
+
+    ProductTransactionItemListResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - data
+        - meta
+      properties:
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/ProductTransactionItem"
+        meta:
+          type: object
+          additionalProperties: false
+          required:
+            - productId
+            - total
+          properties:
+            productId:
+              $ref: "#/components/schemas/Cuid"
+            total:
+              type: integer
+              minimum: 0
+
+    ProblemFieldError:
+      type: object
+      additionalProperties: false
+      required:
+        - field
+        - message
+      properties:
+        field:
+          type: string
+        message:
+          type: string
+
+    ProblemDetails:
+      type: object
+      additionalProperties: false
+      required:
+        - type
+        - title
+        - status
+        - detail
+      properties:
+        type:
+          type: string
+          format: uri
+          example: https://lockfaktur.local/problems/validation-error
+        title:
+          type: string
+          example: Unprocessable Entity
+        status:
+          type: integer
+          example: 422
+        detail:
+          type: string
+          example: Request payload failed validation.
+        instance:
+          type: string
+          example: /api/v1/products
+        errors:
+          type: array
+          items:
+            $ref: "#/components/schemas/ProblemFieldError"

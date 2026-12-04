@@ -1,0 +1,6 @@
+extends:
+  - recommended
+
+rules:
+  no-server-example.com: warn
+  security-defined: off

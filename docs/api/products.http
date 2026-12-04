@@ -1,0 +1,83 @@
+@baseUrl = http://localhost:3000/api/v1
+@existingId = cmw6ajf2q0000s0iyo1pt2plj
+@relatedId = cmw4jgqct0003bgiyywvl05th
+
+### 1. List products (batas=2 -> 200)
+GET {{baseUrl}}/products?batas=2
+
+### 2. List products (batas=500 -> 400)
+GET {{baseUrl}}/products?batas=500
+
+### 3. Get product detail valid (200)
+GET {{baseUrl}}/products/{{existingId}}
+
+### 4. Get product detail invalid ID (400)
+GET {{baseUrl}}/products/abc
+
+### 5. Get product detail missing ID (404)
+GET {{baseUrl}}/products/cm00000000000000000000000
+
+### 6. Create product valid (201)
+POST {{baseUrl}}/products
+Content-Type: application/json
+
+{
+  "name": "Uji Modul 8 Soap 100g",
+  "category": "SOAP",
+  "size": "100g",
+  "unitPrice": 45000
+}
+
+### 7. Create product malformed JSON (400)
+POST {{baseUrl}}/products
+Content-Type: application/json
+
+{"name": 
+
+### 8. Create product invalid payload (422)
+POST {{baseUrl}}/products
+Content-Type: application/json
+
+{
+  "name": "Ab",
+  "category": "INVALID",
+  "size": "",
+  "unitPrice": 0
+}
+
+### 9. Patch product valid (200) - ganti <CREATED_ID> dengan ID hasil POST
+PATCH {{baseUrl}}/products/{{existingId}}
+Content-Type: application/json
+
+{
+  "unitPrice": 85000
+}
+
+### 10. Patch product empty body (422)
+PATCH {{baseUrl}}/products/{{existingId}}
+Content-Type: application/json
+
+{}
+
+### 11. Delete product without relations (204) - ganti <CREATED_ID> dengan ID produk baru
+DELETE {{baseUrl}}/products/<CREATED_ID>
+
+### 12. Delete missing/already deleted product (404)
+DELETE {{baseUrl}}/products/<CREATED_ID>
+
+### 13. Delete product with TransactionItem relation (409)
+DELETE {{baseUrl}}/products/{{relatedId}}
+
+### 14. List TransactionItems for a product (200)
+GET {{baseUrl}}/products/{{relatedId}}/transaction-items
+
+### 15. PUT detail method not allowed (405)
+PUT {{baseUrl}}/products/{{existingId}}
+Content-Type: application/json
+
+{
+  "name": "Uji Put",
+  "category": "SOAP",
+  "size": "100g",
+  "unitPrice": 45000
+}

@@ -6,7 +6,7 @@ import { getSessionUser } from "../lib/session";
 import { isAuthorized } from "../lib/access-control";
 import { generateAuthenticatedSignature } from "../utils/crypto";
 
-export const lockDeliverySchema = z.object({
+const lockDeliverySchema = z.object({
   transactionId: z.string().min(1, "ID transaksi tidak boleh kosong"),
   receivedQuantities: z.record(
     z.string(),
