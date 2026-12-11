@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { revalidateTag } from "next/cache";
 import type { NextRequest } from "next/server";
 import { prisma } from "@/lib/prisma";
 import type { Prisma } from "@/src/generated/prisma/client";
@@ -79,10 +80,10 @@ export async function POST(request: NextRequest) {
     return bodyResult.response;
   }
 
-  const parsedBody = productCreateSchema.safeParse(bodyResult.data);
-  if (!parsedBody.success) {
-    return validationProblem(parsedBody.error, instance);
-  }
+const parsedBody = productCreateSchema.safeParse(bodyResult.data);
+if (!parsedBody.success) {
+  return validationProblem(parsedBody.error, instance);
+}
 
   try {
     const supplier = parsedBody.data.supplierId
@@ -115,6 +116,8 @@ export async function POST(request: NextRequest) {
       },
       select: productSelect,
     });
+
+    revalidateTag("product", "max");
 
     return Response.json(
       { data: created },

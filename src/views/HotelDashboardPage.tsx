@@ -1,4 +1,7 @@
+"use client";
+
 import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import { ArrowDownToLine, Check, FileCheck2, LockKeyhole, MapPin, PackageCheck, ShieldCheck } from "lucide-react";
 import { AlertBanner } from "../components/AlertBanner";
 import { DataTable, type LineErrors } from "../components/DataTable";
@@ -18,7 +21,7 @@ interface HotelDashboardPageProps {
   transactions: Transaction[];
   catalog: Item[];
   onRefreshCatalog: (catalog: Item[]) => void;
-  onCreateOrder: (items: TransactionItem[], durationMonths?: number) => void;
+  onCreateOrder: (items: TransactionItem[], durationMonths?: number) => Promise<void>;
   onConfirmArrival: (transactionId: string) => void;
   onLockDelivery: (transactionId: string, received: Record<string, number>) => Promise<void>;
   onUpdateStock: (transactionId: string, itemId: string, remainingStock: number) => void;
@@ -28,6 +31,7 @@ interface HotelDashboardPageProps {
 }
 
 export function HotelDashboardPage({ hotelName, hotelLocation, transactions, catalog, onRefreshCatalog, onCreateOrder, onConfirmArrival, onLockDelivery, onUpdateStock, onConfirmPayment, onTerminate, onDeleteRecord }: HotelDashboardPageProps) {
+  const router = useRouter();
   const [selectedId, setSelectedId] = useState(() => transactions[0]?.id ?? "");
   const [selectedMonth, setSelectedMonth] = useState(1);
   const [receivedDrafts, setReceivedDrafts] = useState<Record<string, string>>({});
@@ -41,6 +45,13 @@ export function HotelDashboardPage({ hotelName, hotelLocation, transactions, cat
   const [error, setError] = useState("");
   const [paidNotice, setPaidNotice] = useState(false);
   const transaction = transactions.find((entry) => entry.id === selectedId) ?? transactions[0];
+
+  useEffect(() => {
+    const interval = setInterval(() => {
+      router.refresh();
+    }, 4000);
+    return () => clearInterval(interval);
+  }, [router]);
 
   useEffect(() => {
     if (!transactions.some((entry) => entry.id === selectedId) && transactions[0]) setSelectedId(transactions[0].id);

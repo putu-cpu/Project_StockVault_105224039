@@ -130,6 +130,19 @@ export function internalErrorProblem(instance?: string): Response {
   });
 }
 
+export function serviceUnavailableProblem(
+  detail = "Layanan cuaca belum dapat dihubungi. Coba lagi beberapa saat.",
+  instance?: string,
+): Response {
+  return createProblemResponse({
+    type: "https://lockfaktur.local/problems/service-unavailable",
+    title: "Service Unavailable",
+    status: 503,
+    detail,
+    ...(instance ? { instance } : {}),
+  });
+}
+
 export async function parseJsonBody(
   request: Request,
 ): Promise<{ ok: true; data: unknown } | { ok: false; response: Response }> {

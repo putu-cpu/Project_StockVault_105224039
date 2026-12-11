@@ -46,6 +46,7 @@ export async function createSession(
   }
 
   await storeSession(account.id);
+  revalidatePath("/");
   return { success: true };
 }
 

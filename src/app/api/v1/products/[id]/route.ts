@@ -1,3 +1,4 @@
+import { revalidateTag } from "next/cache";
 import type { NextRequest } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { productIdSchema, productPatchSchema } from "@/lib/validations";
@@ -71,6 +72,8 @@ export async function PATCH(request: NextRequest, context: ProductRouteContext) 
       select: productSelect,
     });
 
+    revalidateTag("product", "max");
+
     return Response.json({ data: updated }, { status: 200 });
   } catch (error) {
     const code = getPrismaErrorCode(error);
@@ -134,6 +137,8 @@ export async function DELETE(
     await prisma.product.delete({
       where: { id: idResult.id },
     });
+
+    revalidateTag("product", "max");
 
     return new Response(null, { status: 204 });
   } catch (error) {

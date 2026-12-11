@@ -90,6 +90,39 @@ async function main() {
     select: { id: true },
   });
 
+  const secondaryHotel = await prisma.hotel.findUnique({
+    where: { slug: "ayana-resort" },
+    select: { id: true },
+  });
+
+  if (primaryHotel) {
+    await prisma.user.upsert({
+      where: { email: "hotel@grandhyatt.com" },
+      update: {},
+      create: {
+        email: "hotel@grandhyatt.com",
+        name: "Maya Pratama",
+        passwordHash: demoPasswordHashes["hotel@grandhyatt.com"],
+        role: "BUYER",
+        hotelId: primaryHotel.id,
+      },
+    });
+  }
+
+  if (secondaryHotel) {
+    await prisma.user.upsert({
+      where: { email: "hotel@ayana.com" },
+      update: {},
+      create: {
+        email: "hotel@ayana.com",
+        name: "Rani Wirawan",
+        passwordHash: demoPasswordHashes["hotel@ayana.com"],
+        role: "BUYER",
+        hotelId: secondaryHotel.id,
+      },
+    });
+  }
+
   const soapProduct = await prisma.product.findUnique({
     where: {
       supplierId_sku: {

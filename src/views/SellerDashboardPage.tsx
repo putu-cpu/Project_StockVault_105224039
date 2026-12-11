@@ -1,14 +1,18 @@
-import { useState, type ReactNode } from "react";
+"use client";
+
+import { useEffect, useState, type ReactNode } from "react";
+import { useRouter } from "next/navigation";
 import { Building2, CircleDollarSign, FileCheck2, MapPin, PackageCheck, PackagePlus, PackageSearch, ShieldAlert, Truck } from "lucide-react";
 import { InvoiceDetailModal } from "../components/InvoiceDetailModal";
 import { StatCard } from "../components/StatCard";
 import { StatusBadge } from "../components/StatusBadge";
 import { formatIDR, hotelPartners } from "../data/mockData";
-import type { DeliveryStatus, Transaction } from "../types";
+import type { DeliveryStatus, SellerSummary, Transaction } from "../types";
 import type { SidebarWorkspace } from "../components/Sidebar";
 
 interface SellerDashboardPageProps {
   transactions: Transaction[];
+  summary?: SellerSummary;
   catalogTable: ReactNode;
   workspace: SidebarWorkspace;
   onNavigate: (workspace: SidebarWorkspace) => void;
@@ -17,16 +21,25 @@ interface SellerDashboardPageProps {
   onDeleteRecord: (transactionId: string) => void;
 }
 
-export function SellerDashboardPage({ transactions, catalogTable, workspace, onNavigate, onUpdateDeliveryStatus, onReviewTermination, onDeleteRecord }: SellerDashboardPageProps) {
+export function SellerDashboardPage({ transactions, summary, catalogTable, workspace, onNavigate, onUpdateDeliveryStatus, onReviewTermination, onDeleteRecord }: SellerDashboardPageProps) {
+  const router = useRouter();
   const [selectedTransaction, setSelectedTransaction] = useState<Transaction | null>(null);
   const [hotelTab, setHotelTab] = useState<"pending" | "locked" | "paid" | "terminated">("pending");
+
+  useEffect(() => {
+    const interval = setInterval(() => {
+      router.refresh();
+    }, 4000);
+    return () => clearInterval(interval);
+  }, [router]);
+
   const partner = hotelPartners.find((entry) => entry.id === workspace);
-  const activePartners = new Set(transactions.filter((entry) => entry.status !== "TERMINATED").map((entry) => entry.hotelId)).size;
-  const pendingCount = transactions.filter((entry) => entry.status === "PENDING").length;
+  const activePartners = summary?.activePartners ?? new Set(transactions.filter((entry) => entry.status !== "TERMINATED").map((entry) => entry.hotelId)).size;
+  const pendingCount = summary?.pendingReviews ?? transactions.filter((entry) => entry.status === "PENDING").length;
   const terminationRequests = transactions.filter((entry) => entry.status === "TERMINATION_REQUESTED");
-  const lockedCount = transactions.filter((entry) => entry.status === "LOCKED").length;
-  const unpaidCount = transactions.filter((entry) => entry.paymentStatus === "UNPAID").length;
-  const verifiedRevenue = transactions
+  const lockedCount = summary?.lockedDeliveries ?? transactions.filter((entry) => entry.status === "LOCKED").length;
+  const unpaidCount = summary?.unpaidCount ?? transactions.filter((entry) => entry.paymentStatus === "UNPAID").length;
+  const verifiedRevenue = summary?.verifiedInvoiceValue ?? transactions
     .filter((entry) => (entry.status === "LOCKED" || entry.status === "TERMINATED") && entry.items.every((line) => line.remainingStockConfirmed))
     .reduce((total, entry) => total + entry.items.reduce((sum, line) => sum + (line.quantityReceived - line.remainingStock) * line.item.unitPrice, 0), 0);
   const partnerTransactions = partner ? transactions.filter((entry) => entry.hotelId === partner.id) : transactions;

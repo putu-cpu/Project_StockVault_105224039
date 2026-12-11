@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { revalidateTag } from "next/cache";
 import { NextRequest } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { GET as listProducts, POST as createProduct } from "./route";
@@ -8,6 +9,10 @@ import {
   PATCH as patchProduct,
 } from "./[id]/route";
 import { GET as getProductTransactionItems } from "./[id]/transaction-items/route";
+
+vi.mock("next/cache", () => ({
+  revalidateTag: vi.fn(),
+}));
 
 vi.mock("@/lib/prisma", () => ({
   prisma: {
@@ -94,6 +99,7 @@ describe("/api/v1/products REST handlers", () => {
     const res = await createProduct(req);
     expect(res.status).toBe(201);
     expect(res.headers.get("location")).toBe(`/api/v1/products/${SAMPLE_ID}`);
+    expect(revalidateTag).toHaveBeenCalledWith("product", "max");
   });
 
   it("POST /products returns 400 on malformed JSON and 422 on invalid fields", async () => {
@@ -174,6 +180,7 @@ describe("/api/v1/products REST handlers", () => {
     );
     expect(okRes.status).toBe(204);
     expect(await okRes.text()).toBe("");
+    expect(revalidateTag).toHaveBeenCalledWith("product", "max");
 
     mockedPrisma.product.findUnique.mockResolvedValue({
       id: SAMPLE_ID,

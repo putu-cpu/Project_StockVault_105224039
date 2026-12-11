@@ -15,6 +15,8 @@ security: []
 tags:
   - name: Products
     description: Operasi koleksi, detail, pembaruan parsial, penghapusan, dan relasi item transaksi untuk resource Product.
+  - name: Cuaca
+    description: Informasi cuaca terkini dari layanan eksternal Open-Meteo.
 paths:
   /products:
     get:
@@ -225,6 +227,33 @@ paths:
         "500":
           $ref: "#/components/responses/InternalErrorProblem"
 
+  /cuaca:
+    get:
+      tags:
+        - Cuaca
+      summary: Mengambil informasi cuaca terkini
+      description: >
+        Mengambil data suhu dan waktu terkini dari layanan cuaca eksternal
+        (Open-Meteo). Mengembalikan 503 Problem Details jika layanan eksternal
+        tidak dapat dihubungi atau format respons berubah.
+      operationId: ambilCuaca
+      responses:
+        "200":
+          description: Informasi cuaca terkini berhasil diambil.
+          headers:
+            Cache-Control:
+              description: Direktif agar respons tidak disimpan di cache.
+              required: true
+              schema:
+                type: string
+                example: no-store
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Cuaca"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailableProblem"
+
 components:
   parameters:
     ProductId:
@@ -262,6 +291,12 @@ components:
             $ref: "#/components/schemas/ProblemDetails"
     InternalErrorProblem:
       description: Terjadi kesalahan internal pada server.
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/ProblemDetails"
+    ServiceUnavailableProblem:
+      description: Layanan eksternal sementara tidak dapat dihubungi.
       content:
         application/problem+json:
           schema:
@@ -584,3 +619,17 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/ProblemFieldError"
+
+    Cuaca:
+      type: object
+      additionalProperties: false
+      required:
+        - suhuC
+        - waktu
+      properties:
+        suhuC:
+          type: number
+          example: 31.2
+        waktu:
+          type: string
+          example: "2026-10-16T15:30"

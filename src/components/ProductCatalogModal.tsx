@@ -11,7 +11,7 @@ interface ProductCatalogModalProps {
   catalog: Item[];
   onCatalogLoaded: (catalog: Item[]) => void;
   onClose: () => void;
-  onSubmitOrder: (items: TransactionItem[], durationMonths?: number) => void;
+  onSubmitOrder: (items: TransactionItem[], durationMonths?: number) => Promise<void> | void;
 }
 
 export function ProductCatalogModal({ open, catalog, onCatalogLoaded, onClose, onSubmitOrder }: ProductCatalogModalProps) {
@@ -27,6 +27,7 @@ export function ProductCatalogModal({ open, catalog, onCatalogLoaded, onClose, o
   const [mounted, setMounted] = useState(false);
   const [liveCatalog, setLiveCatalog] = useState(catalog);
   const [isLoadingCatalog, setIsLoadingCatalog] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => setMounted(true), []);
   useEffect(() => {
@@ -35,6 +36,7 @@ export function ProductCatalogModal({ open, catalog, onCatalogLoaded, onClose, o
     setQuantities({});
     setDurationMonths(1);
     setError("");
+    setSubmitting(false);
     setLiveCatalog(catalogRef.current);
     setIsLoadingCatalog(true);
     let active = true;
@@ -81,7 +83,7 @@ export function ProductCatalogModal({ open, catalog, onCatalogLoaded, onClose, o
     setError("");
   }
 
-  function submit(event: React.FormEvent<HTMLFormElement>) {
+  async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const orderItems = liveCatalog.flatMap((item): TransactionItem[] => {
       if (!selected[item.id]) return [];
@@ -95,8 +97,16 @@ export function ProductCatalogModal({ open, catalog, onCatalogLoaded, onClose, o
       return;
     }
 
-    onSubmitOrder(orderItems, durationMonths);
-    onClose();
+    setSubmitting(true);
+    setError("");
+    try {
+      await onSubmitOrder(orderItems, durationMonths);
+      onClose();
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : "Could not submit order request.");
+    } finally {
+      setSubmitting(false);
+    }
   }
 
   return createPortal(
@@ -149,8 +159,8 @@ export function ProductCatalogModal({ open, catalog, onCatalogLoaded, onClose, o
           </div>
           <footer className="product-modal-footer">
             <div className="product-order-summary"><div><span>Total Selected Items</span><strong>{selectedItems.length} products · {selectedQuantity} units</strong></div><div><span>Estimated Value (Rp)</span><strong>{formatIDR(estimatedValue)}</strong></div></div>
-            <button className="button-secondary" type="button" onClick={onClose}>Cancel</button>
-            <button className="button-primary" type="submit" disabled={selectedItems.length === 0 || isLoadingCatalog || liveCatalog.length === 0}><Check aria-hidden="true" size={15} /><ShoppingBasket aria-hidden="true" size={15} /> Submit Order Request</button>
+            <button className="button-secondary" type="button" onClick={onClose} disabled={submitting}>Cancel</button>
+            <button className="button-primary" type="submit" disabled={submitting || selectedItems.length === 0 || isLoadingCatalog || liveCatalog.length === 0}><Check aria-hidden="true" size={15} /><ShoppingBasket aria-hidden="true" size={15} /> {submitting ? "Submitting Order..." : "Submit Order Request"}</button>
           </footer>
         </form>
       </div>

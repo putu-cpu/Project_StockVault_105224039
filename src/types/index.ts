@@ -64,3 +64,11 @@ export interface User {
   role: UserRole;
   hotelId?: string;
 }
+
+export interface SellerSummary {
+  activePartners: number;
+  pendingReviews: number;
+  lockedDeliveries: number;
+  verifiedInvoiceValue: number;
+  unpaidCount: number;
+}
