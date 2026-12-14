@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import Link from "next/link";
 import type { Metadata } from "next";
 import {
@@ -23,7 +24,25 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   };
 }
 
-export default async function TransactionVerificationPage({ params }: PageProps) {
+export default function TransactionVerificationPage({ params }: PageProps) {
+  return (
+    <div className="min-h-screen bg-[#f4f5f1] text-[#242923] p-4 sm:p-8">
+      <div className="max-w-4xl mx-auto space-y-6">
+        <Suspense
+          fallback={
+            <div className="panel p-6 sm:p-8 bg-white border border-stone-200 rounded-lg shadow-sm text-sm text-stone-500">
+              Memuat verifikasi transaksi...
+            </div>
+          }
+        >
+          <TransactionVerificationContent params={params} />
+        </Suspense>
+      </div>
+    </div>
+  );
+}
+
+async function TransactionVerificationContent({ params }: PageProps) {
   const { id } = await params;
 
   const samplePayload = {
@@ -36,8 +55,7 @@ export default async function TransactionVerificationPage({ params }: PageProps)
   const signature = generateAuthenticatedSignature(samplePayload);
 
   return (
-    <div className="min-h-screen bg-[#f4f5f1] text-[#242923] p-4 sm:p-8">
-      <div className="max-w-4xl mx-auto space-y-6">
+    <>
         {/* Navigation & Header */}
         <div className="flex flex-wrap items-center justify-between gap-4">
           <Link
@@ -122,7 +140,6 @@ export default async function TransactionVerificationPage({ params }: PageProps)
             </Link>
           </div>
         </div>
-      </div>
-    </div>
+    </>
   );
 }
