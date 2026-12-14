@@ -18,16 +18,45 @@ export interface ProblemDetails {
 }
 
 export function createProblemResponse(
-  problem: ProblemDetails,
+  problemDetails: ProblemDetails,
   extraHeaders?: HeadersInit,
 ): Response {
   const headers = new Headers(extraHeaders);
   headers.set("Content-Type", PROBLEM_CONTENT_TYPE);
 
-  return new Response(JSON.stringify(problem), {
-    status: problem.status,
+  return new Response(JSON.stringify(problemDetails), {
+    status: problemDetails.status,
     headers,
   });
+}
+
+export function problem(
+  status: number,
+  title: string,
+  detail: string,
+  instance?: string,
+  extraHeaders?: HeadersInit,
+): Response {
+  const slugByStatus: Record<number, string> = {
+    400: "bad-request",
+    401: "unauthorized",
+    403: "forbidden",
+    404: "not-found",
+    409: "conflict",
+    422: "validation-error",
+  };
+  const slug = slugByStatus[status] ?? `http-${status}`;
+
+  return createProblemResponse(
+    {
+      type: `https://lockfaktur.local/problems/${slug}`,
+      title,
+      status,
+      detail,
+      ...(instance ? { instance } : {}),
+    },
+    extraHeaders,
+  );
 }
 
 export function formatZodErrors(error: ZodError): ProblemFieldError[] {

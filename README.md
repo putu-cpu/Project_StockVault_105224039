@@ -76,6 +76,7 @@ Dalam skema konsinyasi produk perawatan tubuh di industri perhotelan, transaksi 
 * **Testing Framework:** Vitest
 * **Icons & Assets:** Lucide React Icons
 * **Database:** PostgreSQL with Prisma ORM 7 (`project/prisma/schema.prisma`)
+* **Authentication & Authorization:** Better Auth (`better-auth@1.7.30`)
 * **Persistent data:** Master catalog uses PostgreSQL; transaction and billing workflows remain session-local prototype state.
 
 ---

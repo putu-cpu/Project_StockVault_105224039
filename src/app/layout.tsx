@@ -1,4 +1,6 @@
 import type { Metadata, Viewport } from "next";
+import { Suspense } from "react";
+import { SiteHeader } from "@/src/components/SiteHeader";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -23,7 +25,16 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en" suppressHydrationWarning>
-      <body suppressHydrationWarning>{children}</body>
+      <body suppressHydrationWarning>
+        <Suspense
+          fallback={
+            <header className="h-14 border-b border-[#e5e8e1] bg-[#fbfcf9]" />
+          }
+        >
+          <SiteHeader />
+        </Suspense>
+        {children}
+      </body>
     </html>
   );
 }
