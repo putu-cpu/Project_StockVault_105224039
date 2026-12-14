@@ -1,13 +1,59 @@
-
-
+import { Suspense } from "react";
+import { connection } from "next/server";
 import App from "../App";
-import { listProducts } from "./actions/catalog";
 import { ProductCatalogTable } from "../components/ProductCatalogTable";
+import { daftarProductPublik } from "@/lib/layanan/product";
+import { getSessionUser } from "../lib/session";
+import {
+  getHotelTransactions,
+  getSupplierDashboardData,
+} from "../lib/transactions";
+import type { SellerSummary, Transaction } from "../types";
 
-export const dynamic = "force-dynamic";
+async function DashboardLoader() {
+  await connection();
+  const [user, catalogData] = await Promise.all([
+    getSessionUser(),
+    daftarProductPublik(),
+  ]);
 
-export default async function Home() {
-  const catalog = await listProducts();
+  let initialTransactions: Transaction[] = [];
+  let initialSellerSummary: SellerSummary | undefined;
 
-  return <App initialCatalog={catalog} catalogTable={<ProductCatalogTable products={catalog} />} />;
+  if (user?.role === "SELLER") {
+    const supplierData = await getSupplierDashboardData();
+    initialTransactions = supplierData.transactions;
+    initialSellerSummary = supplierData.summary;
+  } else if (user?.role === "BUYER" && user.hotelId) {
+    initialTransactions = await getHotelTransactions(user.hotelId);
+  }
+
+  return (
+    <App
+      initialUser={user ?? null}
+      initialTransactions={initialTransactions}
+      initialSellerSummary={initialSellerSummary}
+      initialCatalog={catalogData.items}
+      catalogTable={
+        <ProductCatalogTable
+          products={catalogData.items}
+          diambilPada={catalogData.diambilPada}
+        />
+      }
+    />
+  );
+}
+
+export default function Home() {
+  return (
+    <Suspense
+      fallback={
+        <div className="min-h-screen flex items-center justify-center bg-[#f3f4ef] text-stone-600 text-sm">
+          Loading StokVault ledger...
+        </div>
+      }
+    >
+      <DashboardLoader />
+    </Suspense>
+  );
 }

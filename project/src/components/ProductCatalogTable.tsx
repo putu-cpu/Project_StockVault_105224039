@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { PackageSearch } from "lucide-react";
 import { formatIDR } from "../data/mockData";
 import type { Item } from "../types";
@@ -5,15 +6,29 @@ import { ProductCatalogActions } from "./ProductRowActions";
 
 interface ProductCatalogTableProps {
   products: Item[];
+  diambilPada?: string;
+  cuacaSlot?: ReactNode;
 }
 
-export function ProductCatalogTable({ products }: ProductCatalogTableProps) {
+export function ProductCatalogTable({ products, diambilPada, cuacaSlot }: ProductCatalogTableProps) {
+  const formattedTime = diambilPada
+    ? new Date(diambilPada).toLocaleTimeString("id-ID", {
+        timeZone: "Asia/Jakarta",
+      })
+    : null;
+
   return (
     <div className="panel mt-4 overflow-hidden">
       <div className="panel-heading">
         <div>
           <h2>CV. Alam Zempol master catalog</h2>
           <p>Product changes sync to hotel order requests; existing order records remain unchanged.</p>
+          {formattedTime && (
+            <p className="mt-1 text-xs text-stone-500">
+              Data diambil pukul {formattedTime} WIB
+            </p>
+          )}
+          {cuacaSlot}
         </div>
         <ProductCatalogActions />
       </div>
