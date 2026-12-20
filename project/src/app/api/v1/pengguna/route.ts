@@ -26,6 +26,11 @@ export async function GET(request: NextRequest) {
       outcome: "deny",
       reason: "missing_or_invalid_session",
     });
+
+export async function GET(request: NextRequest) {
+  const instance = getRequestPathname(request);
+  const p = await ambilSesi();
+  if (!p) {
     return problem(
       401,
       "Unauthorized",

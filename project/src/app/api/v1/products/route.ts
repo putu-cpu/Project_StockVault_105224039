@@ -93,6 +93,8 @@ export async function POST(request: NextRequest) {
       outcome: "deny",
       reason: "missing_or_invalid_session",
     });
+  const p = await ambilSesi();
+  if (!p) {
     return problem(
       401,
       "Unauthorized",
