@@ -3,11 +3,19 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("server-only", () => ({}));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 vi.mock("@/src/lib/session", () => ({ getSessionUser: vi.fn() }));
-vi.mock("@/src/utils/crypto", () => ({
-  generateAuthenticatedSignature: vi.fn(() => ({
+vi.mock("@/src/utils/digital-signature", () => ({
+  signDeliveryPayload: vi.fn(() => ({
+    version: 3,
+    algorithm: "Ed25519",
+    keyId: "test-ed25519-k1",
+    publicKeyFingerprint: "c".repeat(64),
+    signerRole: "BUYER",
+    signerHotelId: "grand-hyatt",
     nonce: "a".repeat(32),
     aad: "grand-hyatt:2026-12-11T00:00:00.000Z:LF-2612-001",
-    authTag: "b".repeat(64),
+    signedAt: "2026-12-11T00:00:00.000Z",
+    payloadDigest: "d".repeat(64),
+    signature: Buffer.alloc(64, 1).toString("base64"),
   })),
 }));
 vi.mock("@/lib/prisma", () => ({
@@ -161,9 +169,17 @@ describe("transaction server actions (PostgreSQL persistence & permanent lock)",
             makeDbTransaction({
               status: "LOCKED",
               hashSignature: JSON.stringify({
+                version: 3,
+                algorithm: "Ed25519",
+                keyId: "test-ed25519-k1",
+                publicKeyFingerprint: "c".repeat(64),
+                signerRole: "BUYER",
+                signerHotelId: "grand-hyatt",
                 nonce: "a".repeat(32),
                 aad: "grand-hyatt:2026-12-11T00:00:00.000Z:LF-2612-001",
-                authTag: "b".repeat(64),
+                signedAt: "2026-12-11T00:00:00.000Z",
+                payloadDigest: "d".repeat(64),
+                signature: Buffer.alloc(64, 1).toString("base64"),
               }),
             }),
           ),
