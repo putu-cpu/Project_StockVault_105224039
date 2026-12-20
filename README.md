@@ -1,336 +1,191 @@
-# StokVault — Verifiable Stock Ledger & Automated Invoicing Platform
+# StokVault (LockFaktur) — Verifiable Consignment Ledger & Automated Invoicing (v0.3)
 
-**StokVault** adalah platform *consignment ledger* B2B yang dirancang khusus untuk memodernisasi dan mengotomatisasi alur kerja konsinyasi antara **CV. Alam Zempol** (pemasok produk perawatan tubuh organik dan *amenities* hotel) dengan hotel-hotel mitranya (seperti Grand Hyatt Bali dan Ayana Resort Bali).
+**StokVault** adalah platform *consignment ledger* B2B untuk memodernisasi alur kerja konsinyasi antara **CV. Alam Zempol** (pemasok produk perawatan tubuh organik dan *amenities* hotel) dengan hotel-hotel mitranya (seperti Grand Hyatt Bali dan Ayana Resort Bali).
 
-Sistem ini menyelesaikan masalah penundaan pembayaran (*payment delay*) melalui mekanisme **Immutable Data Locking** (Penguncian Data Permanen) yang dilengkapi stempel digital Kriptografi **SHA-256**, kalkulasi sisa stok (*Stock Opname*) secara otomatis, *Real-Time Invoicing*, serta alur kerja durasi kontrak bulanan.
-
----
-
-## 📋 Daftar Isi
-1. [Konsep Produk & Permasalahan](#-konsep-produk--permasalahan)
-2. [Fitur Utama](#-fitur-utama)
-3. [Arsitektur & Teknologi Stack](#-arsitektur--teknologi-stack)
-4. [Struktur Folder Proyek](#-struktur-folder-proyek)
-5. [Petunjuk Instalasi & Jalankan Proyek](#-petunjuk-instalasi--jalankan-proyek)
-6. [Pengujian Akun Demo](#-pengujian-akun-demo)
-7. [Komponen Kriptografi & Automated Testing (v0.1)](#-komponen-kriptografi--automated-testing-v01)
-8. [Dokumentasi Keamanan Siber (sec-0.1)](#-dokumentasi-keamanan-siber-sec-01)
-9. [Kepatuhan Aksesibilitas & Responsivitas](#-kepatuhan-aksesibilitas--responsivitas)
+Versi **v0.3 (Milestone 3)** melanjutkan produk **v0.1** dan **v0.2** dengan menambahkan:
+- **RESTful API v1** lengkap dengan standar respons kesalahan **RFC 9457 (Problem Details)** (`application/problem+json`).
+- **Integrasi layanan eksternal Open-Meteo** untuk memantau suhu wilayah distribusi hotel mitra (Bali) bagi keamanan pengiriman & penyimpanan produk organik.
+- **Dokumentasi OpenAPI 3.1** pada `project/docs/api/openapi.yaml`.
+- **Autentikasi & manajemen sesi** menggunakan **Better Auth** + PostgreSQL.
+- **Otorisasi berbasis peran (RBAC)** (`PENGGUNA` dan `ADMIN`), perlindungan rute/API/Server Actions, dan **kontrol kepemilikan objek (`pemilikId` / anti-IDOR)**.
+- **Evaluasi & dokumentasi keamanan OWASP Top 10:2025** pada `project/docs/keamanan.md`.
 
 ---
 
-## 🎯 Konsep Produk & Permasalahan
+## 1. Daftar Fitur (v0.1 → v0.3)
 
-### **Permasalahan Utama**
-Dalam skema konsinyasi produk perawatan tubuh di industri perhotelan, transaksi manual sering mengalami kendala:
-* **Penundaan Pembayaran:** Pihak *Finance* hotel menunda tagihan karena perselisihan data jumlah barang awal yang dikirim.
-* **Manipulasi Data:** Risiko pembukuan ganda atau perubahan harga sepihak setelah barang fisik diterima.
-* **Proses Stock Opname Lambat:** Perhitungan tagihan bulanan dilakukan secara manual yang rentan terhadap kesalahan (*human error*).
-
-### **Solusi StokVault**
-* **Penguncian Data Berbasis Kriptografi:** Staf hotel mengonfirmasi jumlah barang fisik riil dan menekan tombol **"Accept Delivery & Lock Stock"**, membekukan data penerimaan dan menerbitkan *Signature Hash SHA-256*.
-* **Otomatisasi Tagihan Bulanan (Recurring Invoicing):** Pemilihan durasi kontrak (misal: 2 Bulan) secara otomatis menggenerasi daftar tagihan bulanan secara teratur. Tagihan dihitung otomatis berdasarkan rumus:
-  $$\text{Total Tagihan} = (\text{Barang Diterima} - \text{Sisa Stok}) \times \text{Harga Satuan}$$
-* **Ruang Kerja Terisolasi (Folder Isolation):** Mengisolasi data dan transaksi per hotel mitra tanpa risiko kebocoran data antar hotel.
-* **Fresh Start (Tanpa Data Dummy Awal):** Aplikasi dimulai dari kondisi **kosong (*empty state*)** sehingga seluruh data yang muncul murni berasal dari input pengguna secara langsung.
-
----
-
-## 🚀 Fitur Utama
-
-| Fitur | Deskripsi | Peran (Role) |
+| Fitur | Deskripsi | Akses |
 | :--- | :--- | :--- |
-<<<<<<< HEAD
-| **Master Catalog Management** | Seller dapat menambah, memperbarui, melihat, dan menghapus produk tersimpan; katalog aktif disinkronkan dengan pemilih pesanan hotel. | Seller |
-| **Hotel Workspace Isolation** | Folder terpisah khusus tiap hotel mitra (*Grand Hyatt Bali*, *Ayana Resort Bali*). | Seller & Hotel |
-| **Buyer-Initiated Orders** | Staf hotel memilih produk katalog dan durasi kontrak; sistem membuat slot tagihan bulanan. | Hotel (Buyer) |
-| **Immutable Locking & Hash SHA-256** | Mengunci data penerimaan barang secara permanen dan menerbitkan bukti digital. | Hotel (Buyer) |
-| **Consolidated "Locked Stock" View** | Ringkasan terpusat seluruh daftar stok produk yang telah dikunci dalam satu halaman. | Seller & Hotel |
-| **Real-Time Stock Opname & Invoicing** | Pengisian sisa stok (*Remaining Stock*) yang seketika mengaktifkan tombol pembayaran *Pay Now*. | Hotel (Buyer) |
-| **Interactive Payment Gateway** | Pilihan metode pembayaran interaktif (Virtual Account BCA/Mandiri, QRIS, Transfer Bank) yang otomatis memperbarui status menjadi **PAID**. | Hotel (Buyer) |
-| **Seller-Approved Contract Termination** | Hotel meminta terminasi; Seller menyetujui atau menolak sebelum record dapat dihapus. | Seller & Hotel |
-=======
-| **Master Catalog Management** | Kelola katalog produk master CV. Alam Zempol (Nama, Kategori, Ukuran, Harga IDR). | Seller |
-| **Simplified Delivery Tracker** | Pembaruan status pengiriman secara manual (`PREPARING` $\rightarrow$ `IN_TRANSIT`) tanpa tombol *Create Delivery* kaku. | Seller |
-| **Arrival & Immutable Locking** | Konfirmasi barang tiba (`ARRIVED`) dan penguncian data permanen disertai stempel SHA-256. | Hotel (Buyer) |
-| **Contract Duration & Auto-Billing** | Penentuan durasi kontrak (misal: 1, 2, 6, 12 bulan) yang otomatis menghasilkan jadwal tagihan bulanan. | Hotel (Buyer) |
-| **Contract Termination Approval** | Pengajuan pembatalan/pemutusan kontrak oleh hotel memerlukan persetujuan (*Approval*) dari Seller sebelum berstatus `TERMINATED`. | Hotel & Seller |
-| **Edit Access Approval Flow** | Alur persetujuan saat Seller mengajukan pembukaan akses edit pada data yang terlanjur terkunci. | Seller & Hotel |
-| **Centralized Hotel Dashboard** | Dashboard hotel yang di-redesain rapi dengan tab *Locked Items*, *Monthly Billing*, *Pending Verification*, dan *Terminated Contracts*. | Hotel (Buyer) |
-| **Interactive Payment Gateway** | Pilihan pembayaran interaktif (Virtual Account BCA/Mandiri, QRIS, Transfer Bank) yang otomatis memperbarui status menjadi **PAID**. | Hotel (Buyer) |
->>>>>>> 3467948cddf64bc8017ec5b9417d8bbd4f8c98ac
+| **Katalog Produk Publik (`/katalog`, `GET /api/v1/products`)** | Menampilkan daftar produk aktif CV. Alam Zempol dengan filter, pencarian, dan pagination (`batas` 1..50). | Publik |
+| **Info Cuaca Distribusi Bali (`GET /api/v1/cuaca`, `KartuCuaca`)** | Mengambil suhu terkini wilayah Bali dari Open-Meteo dengan loading `Suspense` dan fallback anggun saat layanan gagal (`503 Problem Details`). | Publik |
+| **Immutable Data Locking (SHA-256)** | Penguncian data penerimaan barang secara permanen dengan tanda tangan digital SHA-256 (`src/utils/crypto.ts`). | Alur v0.1/v0.2 |
+| **Stock Opname & Auto-Invoicing** | Perhitungan sisa stok otomatis, jadwal tagihan bulanan sesuai durasi kontrak, dan modal pembayaran interaktif. | Alur v0.1/v0.2 |
+| **Autentikasi (`/daftar`, `/masuk`, `/api/auth/[...all]`)** | Registrasi, masuk, dan keluar aman menggunakan Better Auth dengan cookie `HttpOnly; SameSite=Lax` dan penyimpanan sesi PostgreSQL. | Publik / Terautentikasi |
+| **Dasbor Terproteksi (`/dasbor`)** | Menampilkan item dalam cakupan pengguna (`cakupanItem(p)`); penambahan & penghapusan dibatasi hanya untuk `ADMIN`. | `PENGGUNA` & `ADMIN` |
+| **CRUD Produk & Item API (`/api/v1/products/**`, `/api/v1/items/[id]`)** | Mutasi (`POST`/`PATCH`/`DELETE`) khusus `ADMIN`; pembacaan `GET /api/v1/items/[id]` dibatasi kepemilikan `pemilikId` (`404` lintas pemilik). | Sesuai Matriks RBAC |
+| **Riwayat Transaksi Produk (`GET /api/v1/products/[id]/transaction-items`)** | Mengambil relasi `TransactionItem` untuk produk terkait; dilindungi autentikasi & izin `transaksi:lihat-riwayat`. | `ADMIN` |
+| **Daftar Pengguna DTO Minimal (`GET /api/v1/pengguna`)** | Mengembalikan `{ id, name, email, role }` tanpa `passwordHash` atau token sesi. | `ADMIN` |
 
 ---
 
-## 🛠️ Arsitektur & Teknologi Stack
+## 2. Arsitektur & Teknologi Stack
 
-<<<<<<< HEAD
-* **Frontend Framework:** Next.js (App Router) & React 19 dengan TypeScript
-* **Build Tool & Server:** Next.js (dikonfigurasi pada port `localhost:3000`)
-* **Styling & UI:** Tailwind CSS v4 & Custom Styles (`src/styles.css` / PostCSS)
-=======
-* **Frontend Framework:** React 18 dengan TypeScript
-* **Build Tool & Server:** Vite (Port `localhost:3000`)
-* **Styling & UI:** Tailwind CSS & Custom Directives (`src/styles.css`)
->>>>>>> 3467948cddf64bc8017ec5b9417d8bbd4f8c98ac
-* **Testing Framework:** Vitest
-* **Icons & Assets:** Lucide React Icons
-* **Database:** PostgreSQL with Prisma ORM 7 (`project/prisma/schema.prisma`)
-* **Persistent data:** Master catalog uses PostgreSQL; transaction and billing workflows remain session-local prototype state.
+- **Framework:** Next.js `16.4.6` (App Router) & React `19.3.1` dengan TypeScript
+- **Styling:** Tailwind CSS v4 & Lucide React Icons
+- **Database & ORM:** PostgreSQL dengan Prisma ORM `7.10.1` (`@prisma/adapter-pg`)
+- **Validasi:** Zod v4 (`project/lib/validations.ts`)
+- **Autentikasi:** Better Auth `1.7.30` (`project/lib/auth.ts`, `project/lib/dal.ts`, `project/src/proxy.ts`)
+- **Integrasi Eksternal:** Open-Meteo Forecast API (`project/lib/eksternal/cuaca.ts`, tanpa API key)
+- **Standar Error API:** RFC 9457 Problem Details (`project/lib/api/problem.ts`)
+- **Spesifikasi API:** OpenAPI 3.1 (`project/docs/api/openapi.yaml`, divalidasi dengan Redocly CLI)
+- **Pengujian Otomatis:** Vitest `4.1.12`
+
+```mermaid
+flowchart LR
+  User["Browser / HTTP Client"] --> Proxy["src/proxy.ts<br/>(Cookie Gate)"]
+  Proxy --> App["Next.js App Router<br/>(Pages & Server Actions)"]
+  User --> API["REST API v1<br/>(/api/v1/**)"]
+  App --> DAL["lib/dal.ts & lib/otorisasi.ts<br/>(Better Auth + RBAC + cakupanItem)"]
+  API --> DAL
+  DAL --> Prisma["Prisma ORM 7"]
+  Prisma --> DB[("PostgreSQL")]
+  API --> Cuaca["lib/eksternal/cuaca.ts<br/>(Timeout 3s + Zod)"]
+  App --> Cuaca
+  Cuaca --> OpenMeteo["Open-Meteo API<br/>(Eksternal)"]
+```
 
 ---
 
-## 📁 Struktur Folder Proyek
+## 3. Struktur Folder Utama
 
 ```text
-
 Project_Pemweb/
-├── .git/
 ├── README.md
 └── project/
-<<<<<<< HEAD
-    ├── .next/                      # Output Build Next.js
-    ├── docs/                       # Dokumentasi & Bukti Pengujian UI/UX
-    │   ├── 360 px.png              # Bukti Tampilan Mobile
-    │   ├── 768 px.png              # Bukti Tampilan Tablet
-    │   ├── 1280 px.png             # Bukti Tampilan Desktop
-    │   ├── AI_LOG.md               # Log Penggunaan AI (Gemini/ChatGPT)
-    │   └── lighthouse.png          # Bukti Skor Aksesibilitas Lighthouse (≥ 85)
-    ├── node_modules/               # Dependensi Project
-    ├── public/                     # Aset Publik
-    ├── security/                   # Berkas Analisis Keamanan Siber (Penanda sec-0.1)
-    │   ├── asset-inventory.md      # Inventarisasi Aset Sistem & Data
-    │   ├── dfd.md                  # Data Flow Diagram Level 1 (2 Trust Boundaries)
-    │   ├── risk-register.md        # Matriks & Rencana Kontrol 5 Risiko Prioritas
-    │   └── threat-model.md         # 10 Ancaman STRIDE
-    ├── src/                        # Kode Sumber Utama
-    │   ├── app/                    # Next.js App Router
-    │   │   ├── layout.tsx          # Root Server Component & Global Metadata
-    │   │   ├── page.tsx            # Static Route (/)
-    │   │   ├── globals.css         # Styling Directive
-    │   │   ├── hotel/[id]/         # Dynamic Route (/hotel/[id]) & generateStaticParams
-    │   │   └── transactions/[id]/  # Dynamic Route (/transactions/[id]) Audit Certificate
-    │   ├── components/             # Komponen Reusable (Sidebar, Modals, StatusBadge, dll.)
-    │   ├── data/                   # Mock Data (mockData.ts — Master Katalog CV. Alam Zempol)
-    │   ├── hooks/                  # Custom React Hooks
-    │   ├── views/                  # Tampilan Halaman Utama (LoginPage, SellerDashboardPage, HotelDashboardPage)
-    │   ├── types/                  # Interface & Tipe TypeScript (index.ts)
-    │   └── utils/                  # Utilitas Kriptografi & Unit Test
-    │       ├── crypto.ts           # Implementasi Hash SHA-256
-    │       └── crypto.test.ts      # 4 Skenario Automated Testing (Vitest)
-    │   ├── App.tsx                 # Root Client Component & Business State Logic
-    │   └── styles.css              # Custom Tailwind & CSS Directives
-    ├── next.config.ts              # Konfigurasi Next.js
-    ├── postcss.config.mjs          # Konfigurasi PostCSS Tailwind CSS
-    ├── package.json
-    └── tsconfig.json
-=======
+    ├── .env.example                 # Contoh variabel lingkungan tanpa nilai rahasia
     ├── docs/
-    │   ├── 360 px.png
-    │   ├── 768 px.png
-    │   ├── 1280 px.png
-    │   ├── lighthouse.png
-    │   └── AI_LOG.md
-    │
-    ├── public/
-    │   ├── file.svg
-    │   ├── globe.svg
-    │   ├── next.svg
-    │   ├── vercel.svg
-    │   └── window.svg
-    │
-    ├── security/
-    │   ├── asset-inventory.md
-    │   ├── dfd.md
-    │   ├── risk-register.md
-    │   └── threat-model.md
-    │
+    │   ├── api/
+    │   │   ├── openapi.yaml         # Dokumentasi OpenAPI 3.1 (v0.3)
+    │   │   └── products.http        # Contoh permintaan HTTP
+    │   └── keamanan.md              # Matriks RBAC, OWASP Top 10:2025, uji & risiko residual
+    ├── lib/
+    │   ├── api/problem.ts           # Helper respons RFC 9457 Problem Details
+    │   ├── api/products.ts          # Select & error mapping Prisma
+    │   ├── auth.ts                  # Konfigurasi Better Auth (role input: false)
+    │   ├── dal.ts                   # ambilSesi() & sesiWajib()
+    │   ├── otorisasi.ts             # Matriks IZIN deny-by-default & cakupanItem()
+    │   ├── eksternal/cuaca.ts       # Klien Open-Meteo (timeout + validasi Zod)
+    │   ├── layanan/item.ts          # Layanan item berlingkup pemilikId
+    │   ├── layanan/product.ts       # Layanan katalog publik
+    │   ├── prisma.ts                # Prisma Client singleton
+    │   └── validations.ts           # Skema validasi Zod
+    ├── prisma/
+    │   ├── schema.prisma            # Skema PostgreSQL (termasuk User, Session, Account, Product)
+    │   ├── seed.ts                  # Data seed awal
+    │   └── jadikan-admin.ts         # CLI server promosi peran ADMIN
     ├── src/
     │   ├── app/
-    │   │   ├── favicon.ico
-    │   │   ├── globals.css
-    │   │   ├── layout.tsx
-    │   │   ├── page.tsx
-    │   │   │
-    │   │   ├── hotel/
-    │   │   │   ├── layout.tsx
-    │   │   │   ├── page.tsx
-    │   │   │   ├── template.tsx
-    │   │   │   └── [id]/
-    │   │   │       ├── page.tsx
-    │   │   │       └── not-found.tsx
-    │   │   │
-    │   │   └── transactions/
-    │   │       └── [id]/
-    │   │           └── page.tsx
-    │   │
-    │   ├── components/
-    │   │   ├── AlertBanner.tsx
-    │   │   ├── DataTable.tsx
-    │   │   ├── InvoiceDetailModal.tsx
-    │   │   ├── KolomCatatan.tsx
-    │   │   ├── ModalConfirmation.tsx
-    │   │   ├── PaymentModal.tsx
-    │   │   ├── PaymentSelector.tsx
-    │   │   ├── ProductCatalogModal.tsx
-    │   │   ├── Sidebar.tsx
-    │   │   ├── StatCard.tsx
-    │   │   ├── StatusBadge.tsx
-    │   │   └── TransactionEditModal.tsx
-    │   │
-    │   ├── data/
-    │   │   └── mockData.ts
-    │   │
-    │   ├── hooks/
-    │   │   └── useFocusTrap.ts
-    │   │
-    │   ├── types/
-    │   │   └── index.ts
-    │   │
-    │   ├── utils/
-    │   │   ├── crypto.ts
-    │   │   └── crypto.test.ts
-    │   │
-    │   ├── views/
-    │   │   ├── HotelDashboardPage.tsx
-    │   │   ├── LoginPage.tsx
-    │   │   └── SellerDashboardPage.tsx
-    │   │
-    │   ├── App.tsx
-    │   └── styles.css
-    │
-    ├── dist/
-    ├── .gitignore
-    ├── AGENTS.md
-    ├── next.config.ts
-    ├── next-env.d.ts
-    ├── package.json
-    ├── package-lock.json
-    ├── postcss.config.mjs
-    ├── tsconfig.json
-    └── tsconfig.tsbuildinfo
-
-
->>>>>>> 3467948cddf64bc8017ec5b9417d8bbd4f8c98ac
+    │   │   ├── (auth)/              # Halaman /masuk, /daftar & Server Actions
+    │   │   ├── api/auth/[...all]/   # Route Handler Better Auth
+    │   │   ├── api/v1/              # REST API (products, items, pengguna, cuaca)
+    │   │   ├── dasbor/              # Dasbor terproteksi & Server Actions
+    │   │   ├── katalog/             # Katalog publik, loading.tsx, error.tsx
+    │   │   ├── hotel/[id]/          # Rute workspace hotel
+    │   │   └── transactions/[id]/   # Sertifikat audit transaksi
+    │   ├── components/              # Komponen UI termasuk KartuCuaca
+    │   ├── proxy.ts                 # Guard cookie rute /dasbor & /admin
+    │   └── utils/crypto.ts          # Utilitas SHA-256
+    └── tests/
+        ├── api/                     # Pengujian integrasi Vitest endpoint API & RBAC
+        ├── aksi/                    # Pengujian Server Actions
+        ├── eksternal/               # Pengujian klien Open-Meteo (sukses, 503, schema, timeout)
+        └── lib/otorisasi.test.ts    # Pengujian matriks izin & cakupanItem
 ```
-# 📘 Petunjuk Instalasi & Jalankan Proyek
-
-## 1. Prasyarat
-
-Pastikan Anda telah menginstal **Node.js** (versi 18 atau lebih baru) dan **npm** di komputer Anda.
 
 ---
 
-## 2. Kloning Repositori & Instalasi Dependensi
+## 4. Ringkasan Endpoint REST API v1
+
+Dokumentasi lengkap tersedia pada [project/docs/api/openapi.yaml](project/docs/api/openapi.yaml).
+
+| Method | Endpoint | Akses | Status Kode Utama |
+| :--- | :--- | :--- | :--- |
+| `GET` | `/api/v1/products` | Publik | `200`, `400`, `500` |
+| `POST` | `/api/v1/products` | `ADMIN` | `201`, `400`, `401`, `403`, `404`, `409`, `422`, `500` |
+| `GET` | `/api/v1/products/{id}` | Publik | `200`, `400`, `404`, `500` |
+| `PATCH` | `/api/v1/products/{id}` | `ADMIN` | `200`, `400`, `401`, `403`, `404`, `409`, `422`, `500` |
+| `DELETE` | `/api/v1/products/{id}` | `ADMIN` | `204`, `400`, `401`, `403`, `404`, `409`, `500` |
+| `GET` | `/api/v1/products/{id}/transaction-items` | `ADMIN` | `200`, `400`, `401`, `403`, `404`, `500` |
+| `GET` | `/api/v1/items/{id}` | Pemilik / `ADMIN` | `200`, `400`, `401`, `404` (lintas pemilik), `500` |
+| `PATCH` | `/api/v1/items/{id}` | `ADMIN` | `200`, `400`, `401`, `403`, `404`, `409`, `422`, `500` |
+| `DELETE` | `/api/v1/items/{id}` | `ADMIN` | `204`, `400`, `401`, `403`, `404`, `409`, `500` |
+| `GET` | `/api/v1/pengguna` | `ADMIN` | `200`, `401`, `403`, `500` |
+| `GET` | `/api/v1/cuaca` | Publik | `200` (`no-store`), `503` |
+
+---
+
+## 5. Konfigurasi & Variabel Lingkungan
+
+Salin `project/.env.example` menjadi `project/.env.local` (untuk pengembangan) dan `project/.env.test` (untuk pengujian database terisolasi `produk_test`). Jangan pernah melakukan commit terhadap file `.env*` maupun cookie sesi (`*cookie*.txt`).
+
+| Variabel | Keterangan |
+| :--- | :--- |
+| `DATABASE_URL` | Connection string PostgreSQL (gunakan database terpisah `produk_test` di `.env.test`). |
+| `BETTER_AUTH_SECRET` | Kunci rahasia penandatanganan sesi Better Auth (string acak panjang). |
+| `BETTER_AUTH_URL` | URL dasar aplikasi, mis. `http://localhost:3000`. |
+| `CUACA_API_URL` | URL endpoint Open-Meteo (default: `https://api.open-meteo.com/v1/forecast`). |
+| `CUACA_API_KEY` | Opsional (kosongkan bila menggunakan Open-Meteo gratis). |
+| `SESSION_SECRET` / `STOKVAULT_SECRET_KEY` | Variabel rahasia opsional untuk kompatibilitas modul legacy. |
+
+---
+
+## 6. Petunjuk Menjalankan & Menguji Produk
 
 ```bash
-# Masuk ke direktori proyek
 cd project
 
-# Instal seluruh dependensi
+# 1. Instal dependensi
 npm install
-```
 
----
-
-## 3. Jalankan Pengujian Kriptografi Otomatis
-
-```bash
-npm run test
-```
-
----
-
-## 4. Jalankan Server Lokal
-
-```bash
-npm run dev
-```
-
-Buka peramban (*browser*) Anda dan akses:
-
-👉 [http://localhost:3000](http://localhost:3000)
-
----
-
-## 🔑 Pengujian Akun Demo
-
-Aplikasi menggunakan **Single Login Card** dengan kredensial bantuan demo:
-
-1. **Seller Workspace (CV. Alam Zempol)**
-   - **Email:** `seller@alamzempol.com`
-   - **Password:** *(karakter bebas)*
-
-2. **Hotel Partner 1 (Grand Hyatt Bali)**
-   - **Email:** `hotel@grandhyatt.com`
-   - **Password:** *(karakter bebas)*
-
-3. **Hotel Partner 2 (Ayana Resort Bali)**
-   - **Email:** `hotel@ayana.com`
-   - **Password:** *(karakter bebas)*
-
-
-## Run locally
-
-Use Node.js 20 or newer.
-
-```bash
-npm install
-npm run db:migrate
+# 2. Generate Prisma Client & jalankan migrasi database
 npm run db:generate
+npm run db:migrate
 npm run db:seed
+
+# 3. Jalankan server pengembangan (http://localhost:3000)
 npm run dev
 ```
 
-Run these commands from the `project/` directory after configuring `DATABASE_URL` in `.env`. Set `SESSION_SECRET` to a random secret of at least 32 characters for production; development uses an ephemeral secret. Next.js starts on port 3000 (`next dev --port 3000`). Run `npm run check` for TypeScript validation, `npm test` for Vitest suite, and `npm run build` for a production build. Use `npm run db:studio` to inspect PostgreSQL.
+### Pengujian Otomatis & Validasi
 
-## Database and prototype boundaries
+```bash
+cd project
 
-The Prisma schema and PostgreSQL migrations define persistent storage for suppliers, hotels, users, products, transactions, stock records, invoices, payments, and audit events. The master catalog is read and changed through seller-authorized server actions; seed it with `npm run db:seed`. Transactions, invoices, and dashboard state remain in-memory demo workflows and reset on refresh. Demo login accepts any non-empty password for a listed partner account; its signed session cookie is not a replacement for production identity and credential management. SHA-256 is a browser-generated snapshot fingerprint, not a trusted digital signature. Bank methods and payment confirmation are simulations; no funds move and transfer slips are not uploaded. Production use requires durable transaction workflows, verified authentication, tenant authorization, audit controls, trusted signing, secure receipt storage, and a payment provider.
+# Terapkan migrasi pada database uji terisolasi (produk_test)
+npm run db:test
 
-See [the database design](./project/docs/rancangan-data.md) for the entity diagram, keys, constraints, delete policy, and setup instructions.
+# Jalankan seluruh pengujian otomatis Vitest (API, RBAC, anti-IDOR, eksternal)
+npm run test:run
 
+# Pemeriksaan tipe TypeScript
+npm run check
 
-# Dokumentasi Kebutuhan & Komponen Kriptografi — StokVault
+# Validasi spesifikasi OpenAPI 3.1
+npx @redocly/cli lint docs/api/openapi.yaml
+```
 
-Dokumen ini menjelaskan rancangan, kebutuhan, implementasi, dan pengujian komponen kriptografi pada aplikasi web **StokVault** untuk memenuhi ketentuan Milestone Kriptografi (Tag `v0.1`).
+### Promosi Akun Uji menjadi `ADMIN` (CLI Server)
 
----
-
-## 📌 1. Deskripsi Ringkas Produk
-
-**StokVault** adalah platform *consignment ledger* B2B untuk **CV. Alam Zempol** (pemasok produk perawatan tubuh organik) dan hotel mitranya (seperti Grand Hyatt Bali dan Ayana Resort Bali). 
-
-Aplikasi ini memfasilitasi pencatatan penerimaan barang, *stock opname*, dan pembayaran[cite: 1]. Untuk mencegah perselisihan tagihan dan manipulasi data di kemudian hari, StokVault menerapkan **Immutable Data Locking** berbasis stempel digital kriptografi (*SHA-256 Hash Signature*) saat pihak hotel menyetujui penerimaan barang fisik.
-
----
-
-## 🔒 2. Tabel Kebutuhan Keamanan Data
-
-| Data / Fungsi Produk | Tujuan Keamanan | Prioritas |
-| :--- | :--- | :--- |
-| **Penerimaan Stok (*Locked Record*)** | **Integrity (Integritas):** Memastikan rincian barang dan jumlah yang disetujui tidak dapat diubah secara ilegal oleh pihak manapun. | High |
-| **Bukti Digital Persetujuan Hotel** | **Non-Repudiation (Nirpenyangkalan):** Membuktikan secara digital bahwa staf hotel telah memverifikasi dan menyetujui fisik barang pada waktu tertentu. | High |
-| **Integritas Tagihan (*Invoicing Data*)** | **Authenticity (Keotentikan):** Memastikan kalkulasi total tagihan berasal dari data sisa stok yang sah dan terverifikasi. | Medium |
+```bash
+cd project
+npx tsx prisma/jadikan-admin.ts admin@contoh.test
+```
 
 ---
 
-## 📐 3. Rancangan Komponen Kriptografi
+## 7. Dokumentasi Terkait
 
-Komponen kriptografi bertindak sebagai **Digital Stamper** saat transaksi berstatus `LOCKED`.
-
-### **Spesifikasi Teknis:**
-* **Masukan (*Input*):**
-  * `transactionId` (string, contoh: `"LF-2610-005"`)
-  * `hotelId` (string, contoh: `"grand-hyatt"`)
-  * `timestamp` (string ISO, contoh: `"2026-10-11T10:00:00Z"`)
-  * `totalItems` (number, total kuantitas barang yang diterima)
-* **Proses (*Process*):**
-  1. Validasi keberadaan atribut wajib pada *payload*.
-  2. Penggabungan atribut menjadi string kanonis terstruktur dengan pemisah pipe (`|`).
-  3. Pembuatan *digest hash* menggunakan algoritma **SHA-256** dari pustaka teruji (`crypto-js`).
-* **Keluaran (*Output*):** String Hexadecimal Hash sepanjang 64 karakter (contoh: `b4cf8778f02a181ff385a5dfcbf920b1...`).
-* **Representasi Data:** Text String (Hexadecimal / Base64).
-* **Sumber Keacakan (*Randomness Source*):** `crypto.getRandomValues()` (CSPRNG bawaan peramban web) digunakan saat membutuhkan generasi *Salt/Nonce* acak.
-
----
+- **Spesifikasi OpenAPI 3.1:** [project/docs/api/openapi.yaml](project/docs/api/openapi.yaml)
+- **Keamanan, Matriks RBAC, OWASP Top 10:2025 & Risiko Residual:** [project/docs/keamanan.md](project/docs/keamanan.md)
+- **Bukti Verifikasi Praktikum:** [project/notes/modul-09-bukti.md](project/notes/modul-09-bukti.md), [project/notes/modul-10-bukti.md](project/notes/modul-10-bukti.md)
+- **Catatan Keamanan Sebelumnya (`sec-0.1` / `sec-0.2`):** [project/security/risk-register.md](project/security/risk-register.md), [project/security/access-tests.md](project/security/access-tests.md)

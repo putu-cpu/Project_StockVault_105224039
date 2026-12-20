@@ -7,10 +7,15 @@ vi.mock("next/cache", () => ({
   cacheLife: vi.fn(),
   cacheTag: vi.fn(),
 }));
+vi.mock("@/lib/dal", () => ({
+  ambilSesi: vi.fn(),
+}));
 
 import { revalidateTag } from "next/cache";
+import { ambilSesi } from "@/lib/dal";
 import { prisma } from "@/lib/prisma";
 import { GET, POST } from "@/src/app/api/v1/products/route";
+import { A, ADMIN } from "../datauji";
 
 describe("/api/v1/products (integration against produk_test)", () => {
   let seededId = "";
@@ -49,6 +54,7 @@ describe("/api/v1/products (integration against produk_test)", () => {
 
     seededId = created.id;
     vi.clearAllMocks();
+    vi.mocked(ambilSesi).mockResolvedValue(ADMIN);
   });
 
   afterAll(async () => {
@@ -82,6 +88,44 @@ describe("/api/v1/products (integration against produk_test)", () => {
     expect(res.headers.get("content-type")).toContain("application/problem+json");
     expect(json.status).toBe(400);
     expect(Array.isArray(json.errors)).toBe(true);
+  });
+
+  it("POST tanpa sesi mengembalikan 401 Unauthorized tanpa revalidateTag", async () => {
+    vi.mocked(ambilSesi).mockResolvedValue(null);
+    const req = new NextRequest("http://localhost:3000/api/v1/products", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        name: "Unauthorized Soap",
+        category: "SOAP",
+        size: "100g",
+        unitPrice: 25000,
+      }),
+    });
+
+    const res = await POST(req);
+    expect(res.status).toBe(401);
+    expect(res.headers.get("content-type")).toContain("application/problem+json");
+    expect(revalidateTag).not.toHaveBeenCalled();
+  });
+
+  it("POST oleh PENGGUNA non-admin mengembalikan 403 Forbidden tanpa revalidateTag", async () => {
+    vi.mocked(ambilSesi).mockResolvedValue(A);
+    const req = new NextRequest("http://localhost:3000/api/v1/products", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        name: "Forbidden Soap",
+        category: "SOAP",
+        size: "100g",
+        unitPrice: 25000,
+      }),
+    });
+
+    const res = await POST(req);
+    expect(res.status).toBe(403);
+    expect(res.headers.get("content-type")).toContain("application/problem+json");
+    expect(revalidateTag).not.toHaveBeenCalled();
   });
 
   it("POST valid mengembalikan 201, header Location sesuai pola, dan memanggil revalidateTag", async () => {

@@ -16,19 +16,20 @@ export type Cuaca = {
 const DEFAULT_CUACA_API_URL = "https://api.open-meteo.com/v1/forecast";
 
 /**
- * Mengambil suhu dan waktu pengamatan terkini dari layanan cuaca eksternal.
+ * Mengambil suhu dan waktu pengamatan terkini wilayah distribusi hotel mitra (Bali)
+ * dari layanan cuaca eksternal Open-Meteo.
  * Mengembalikan null bila permintaan gagal, timeout, atau format berubah.
  */
 export async function ambilCuaca(
-  lat = -6.23,
-  lon = 106.78,
+  lat = -8.65,
+  lon = 115.22,
 ): Promise<Cuaca | null> {
   try {
     const url = new URL(process.env.CUACA_API_URL ?? DEFAULT_CUACA_API_URL);
     url.searchParams.set("latitude", String(lat));
     url.searchParams.set("longitude", String(lon));
     url.searchParams.set("current", "temperature_2m");
-    url.searchParams.set("timezone", "Asia/Jakarta");
+    url.searchParams.set("timezone", "Asia/Makassar");
 
     const res = await fetch(url, {
       signal: AbortSignal.timeout(3000),

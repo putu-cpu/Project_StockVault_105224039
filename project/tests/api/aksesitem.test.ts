@@ -32,8 +32,8 @@ describe("Matriks akses API (DELETE /api/v1/items/[id] & GET /api/v1/pengguna)",
 
   it.each([
     { nama: "tanpa sesi", sesi: null, statusHarapan: 401 },
-    { nama: "pengguna lain B (IDOR)", sesi: B, statusHarapan: 404 },
-    { nama: "pemilik A", sesi: A, statusHarapan: 204 },
+    { nama: "pengguna lain B (PENGGUNA)", sesi: B, statusHarapan: 403 },
+    { nama: "pemilik A (PENGGUNA)", sesi: A, statusHarapan: 403 },
     { nama: "ADMIN", sesi: ADMIN, statusHarapan: 204 },
   ])(
     "DELETE /api/v1/items/[id] untuk $nama mengembalikan $statusHarapan",

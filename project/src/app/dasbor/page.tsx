@@ -11,6 +11,8 @@ async function DasborContent() {
   const p = await sesiWajib();
   const items = await daftarItemMilik(p);
   const adalahAdmin = boleh(p, "item:kelola-semua");
+  const bolehBuatItem = boleh(p, "item:buat");
+  const bolehHapusItem = boleh(p, "item:hapus");
 
   return (
     <div className="mx-auto max-w-4xl space-y-6">
@@ -47,14 +49,18 @@ async function DasborContent() {
         </dl>
       </section>
 
-      {boleh(p, "item:buat") ? (
+      {bolehBuatItem ? (
         <section className="rounded-xl border border-[#e5e8e1] bg-white p-6 shadow-sm">
           <h2 className="text-base font-semibold text-[#242923]">
-            Tambah Item Baru (Milik Saya)
+            Tambah Item Baru (Admin)
           </h2>
           <FormTambahItem />
         </section>
-      ) : null}
+      ) : (
+        <section className="rounded-xl border border-[#e5e8e1] bg-white p-5 text-sm text-[#72786f] shadow-sm">
+          Mode baca saja: hanya akun <strong className="font-semibold text-[#242923]">ADMIN</strong> yang dapat menambah atau menghapus item katalog.
+        </section>
+      )}
 
       <section className="rounded-xl border border-[#e5e8e1] bg-white p-6 shadow-sm">
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -73,7 +79,9 @@ async function DasborContent() {
 
         {items.length === 0 ? (
           <p className="mt-4 rounded-md border border-dashed border-[#d6dbd1] bg-[#fbfcf9] p-4 text-sm text-[#72786f]">
-            Belum ada item yang Anda miliki. Tambahkan item baru di atas untuk menguji cakupan kepemilikan.
+            {bolehBuatItem
+              ? "Belum ada item di dalam daftar. Tambahkan item baru di atas."
+              : "Belum ada item dalam cakupan Anda."}
           </p>
         ) : (
           <ul className="mt-4 divide-y divide-[#e5e8e1]">
@@ -92,7 +100,7 @@ async function DasborContent() {
                     </span>
                   </p>
                 </div>
-                <FormHapusItem id={item.id} />
+                {bolehHapusItem ? <FormHapusItem id={item.id} /> : null}
               </li>
             ))}
           </ul>

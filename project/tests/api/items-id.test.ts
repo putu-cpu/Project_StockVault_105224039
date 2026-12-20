@@ -114,8 +114,8 @@ describe("/api/v1/items/[id] (auth & ownership integration against produk_test)"
     expect(res.headers.get("content-type")).toContain("application/problem+json");
   });
 
-  it("mengembalikan 400 Problem Details bila format ID bukan CUID", async () => {
-    vi.mocked(ambilSesi).mockResolvedValue(sesiA());
+  it("mengembalikan 400 Problem Details bila format ID bukan CUID (ADMIN)", async () => {
+    vi.mocked(ambilSesi).mockResolvedValue(sesiAdmin());
     const req = new NextRequest("http://localhost:3000/api/v1/items/id-tidak-sah", {
       method: "DELETE",
     });
@@ -124,16 +124,16 @@ describe("/api/v1/items/[id] (auth & ownership integration against produk_test)"
     expect(res.headers.get("content-type")).toContain("application/problem+json");
   });
 
-  it("mengembalikan 404 Problem Details bila pengguna B mencoba membaca, mengubah, atau menghapus item milik A", async () => {
+  it("mengembalikan 404 saat B membaca item A, dan 403 saat PENGGUNA mencoba PATCH/DELETE", async () => {
     vi.mocked(ambilSesi).mockResolvedValue(sesiB());
 
-    const getRes = await GET(
+    const getResB = await GET(
       new NextRequest(`http://localhost:3000/api/v1/items/${itemAId}`),
       makeCtx(itemAId),
     );
-    expect(getRes.status).toBe(404);
+    expect(getResB.status).toBe(404);
 
-    const patchRes = await PATCH(
+    const patchResB = await PATCH(
       new NextRequest(`http://localhost:3000/api/v1/items/${itemAId}`, {
         method: "PATCH",
         headers: { "content-type": "application/json" },
@@ -141,21 +141,47 @@ describe("/api/v1/items/[id] (auth & ownership integration against produk_test)"
       }),
       makeCtx(itemAId),
     );
-    expect(patchRes.status).toBe(404);
+    expect(patchResB.status).toBe(403);
 
-    const delRes = await DELETE(
+    const delResB = await DELETE(
       new NextRequest(`http://localhost:3000/api/v1/items/${itemAId}`, {
         method: "DELETE",
       }),
       makeCtx(itemAId),
     );
-    expect(delRes.status).toBe(404);
-    expect(delRes.headers.get("content-type")).toContain("application/problem+json");
+    expect(delResB.status).toBe(403);
+    expect(delResB.headers.get("content-type")).toContain("application/problem+json");
+
+    vi.mocked(ambilSesi).mockResolvedValue(sesiA());
+
+    const getResA = await GET(
+      new NextRequest(`http://localhost:3000/api/v1/items/${itemAId}`),
+      makeCtx(itemAId),
+    );
+    expect(getResA.status).toBe(200);
+
+    const patchResA = await PATCH(
+      new NextRequest(`http://localhost:3000/api/v1/items/${itemAId}`, {
+        method: "PATCH",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ unitPrice: 45000 }),
+      }),
+      makeCtx(itemAId),
+    );
+    expect(patchResA.status).toBe(403);
+
+    const delResA = await DELETE(
+      new NextRequest(`http://localhost:3000/api/v1/items/${itemAId}`, {
+        method: "DELETE",
+      }),
+      makeCtx(itemAId),
+    );
+    expect(delResA.status).toBe(403);
     expect(revalidateTag).not.toHaveBeenCalled();
   });
 
-  it("pemilik A dapat membaca, memperbarui, dan menghapus item miliknya (204)", async () => {
-    vi.mocked(ambilSesi).mockResolvedValue(sesiA());
+  it("ADMIN dapat membaca, memperbarui (200), dan menghapus item (204)", async () => {
+    vi.mocked(ambilSesi).mockResolvedValue(sesiAdmin());
 
     const getRes = await GET(
       new NextRequest(`http://localhost:3000/api/v1/items/${itemAId}`),
@@ -181,16 +207,5 @@ describe("/api/v1/items/[id] (auth & ownership integration against produk_test)"
     );
     expect(delRes.status).toBe(204);
     expect(revalidateTag).toHaveBeenCalledWith("product", "max");
-  });
-
-  it("ADMIN dapat menghapus item milik pengguna A (204)", async () => {
-    vi.mocked(ambilSesi).mockResolvedValue(sesiAdmin());
-    const delRes = await DELETE(
-      new NextRequest(`http://localhost:3000/api/v1/items/${itemAId}`, {
-        method: "DELETE",
-      }),
-      makeCtx(itemAId),
-    );
-    expect(delRes.status).toBe(204);
   });
 });

@@ -7,10 +7,15 @@ vi.mock("next/cache", () => ({
   cacheLife: vi.fn(),
   cacheTag: vi.fn(),
 }));
+vi.mock("@/lib/dal", () => ({
+  ambilSesi: vi.fn(),
+}));
 
 import { revalidateTag } from "next/cache";
+import { ambilSesi } from "@/lib/dal";
 import { prisma } from "@/lib/prisma";
 import { DELETE, GET, PATCH } from "@/src/app/api/v1/products/[id]/route";
+import { A, ADMIN } from "../datauji";
 
 const MISSING_CUID = "cm00000000000000000000000";
 
@@ -55,6 +60,7 @@ describe("/api/v1/products/[id] (integration against produk_test)", () => {
 
     seededId = created.id;
     vi.clearAllMocks();
+    vi.mocked(ambilSesi).mockResolvedValue(ADMIN);
   });
 
   afterAll(async () => {
@@ -90,6 +96,47 @@ describe("/api/v1/products/[id] (integration against produk_test)", () => {
     expect(res.status).toBe(400);
     expect(res.headers.get("content-type")).toContain("application/problem+json");
     expect(json.status).toBe(400);
+  });
+
+  it("PATCH & DELETE tanpa sesi mengembalikan 401 dan oleh PENGGUNA non-admin mengembalikan 403", async () => {
+    vi.mocked(ambilSesi).mockResolvedValue(null);
+    const unauthPatch = await PATCH(
+      new NextRequest(`http://localhost:3000/api/v1/products/${seededId}`, {
+        method: "PATCH",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ unitPrice: 72000 }),
+      }),
+      makeCtx(seededId),
+    );
+    expect(unauthPatch.status).toBe(401);
+
+    const unauthDel = await DELETE(
+      new NextRequest(`http://localhost:3000/api/v1/products/${seededId}`, {
+        method: "DELETE",
+      }),
+      makeCtx(seededId),
+    );
+    expect(unauthDel.status).toBe(401);
+
+    vi.mocked(ambilSesi).mockResolvedValue(A);
+    const forbiddenPatch = await PATCH(
+      new NextRequest(`http://localhost:3000/api/v1/products/${seededId}`, {
+        method: "PATCH",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ unitPrice: 72000 }),
+      }),
+      makeCtx(seededId),
+    );
+    expect(forbiddenPatch.status).toBe(403);
+
+    const forbiddenDel = await DELETE(
+      new NextRequest(`http://localhost:3000/api/v1/products/${seededId}`, {
+        method: "DELETE",
+      }),
+      makeCtx(seededId),
+    );
+    expect(forbiddenDel.status).toBe(403);
+    expect(revalidateTag).not.toHaveBeenCalled();
   });
 
   it("PATCH valid mengembalikan 200, memperbarui field, dan memanggil revalidateTag", async () => {
