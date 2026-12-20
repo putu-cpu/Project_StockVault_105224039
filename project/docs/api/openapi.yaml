@@ -1,0 +1,874 @@
+openapi: 3.1.0
+info:
+  title: StokVault / LockFaktur REST API
+  version: 0.3.0
+  description: >
+    RESTful API v0.3 untuk pengelolaan katalog produk konsinyasi (`Product`),
+    item berlingkup kepemilikan (`pemilikId`), riwayat item transaksi
+    (`TransactionItem`), daftar pengguna (`ADMIN`), serta integrasi cuaca
+    eksternal Open-Meteo untuk pemantauan wilayah distribusi hotel mitra (Bali).
+    Seluruh respons kesalahan menggunakan format Problem Details (RFC 9457)
+    dengan `Content-Type: application/problem+json`.
+  license:
+    name: MIT
+    url: https://opensource.org/licenses/MIT
+servers:
+  - url: /api/v1
+    description: Server API v1 lokal (Next.js App Router)
+security: []
+tags:
+  - name: Products
+    description: Operasi koleksi, detail, pembaruan parsial, penghapusan, dan riwayat item transaksi untuk resource Product.
+  - name: Items
+    description: Operasi item terproteksi dengan kontrol autentikasi, RBAC, dan kepemilikan objek (`cakupanItem`).
+  - name: Pengguna
+    description: Manajemen pembacaan daftar pengguna khusus peran ADMIN (DTO minimal tanpa hash kata sandi).
+  - name: Cuaca
+    description: Informasi suhu terkini wilayah distribusi hotel mitra (Bali) dari layanan eksternal Open-Meteo.
+paths:
+  /products:
+    get:
+      tags:
+        - Products
+      summary: Daftar produk publik dengan filter dan pagination
+      description: >
+        Mengambil daftar produk beserta metadata pagination menggunakan transaksi
+        Prisma (`findMany` dan `count`). Endpoint ini bersifat publik untuk katalog.
+      operationId: listProducts
+      parameters:
+        - name: halaman
+          in: query
+          description: Nomor halaman (dimulai dari 1).
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+        - name: batas
+          in: query
+          description: Jumlah item per halaman (maksimum 50).
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 50
+            default: 10
+        - name: category
+          in: query
+          description: Filter berdasarkan kategori produk.
+          required: false
+          schema:
+            $ref: "#/components/schemas/ProductCategory"
+        - name: isActive
+          in: query
+          description: Filter status aktif produk (`true` atau `false`).
+          required: false
+          schema:
+            type: boolean
+        - name: supplierId
+          in: query
+          description: Filter berdasarkan ID supplier (CUID).
+          required: false
+          schema:
+            $ref: "#/components/schemas/Cuid"
+        - name: q
+          in: query
+          description: Kata kunci pencarian pada `name` atau `sku` (case-insensitive, terparameterisasi Prisma).
+          required: false
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 100
+      responses:
+        "200":
+          description: Daftar produk berhasil diambil.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProductListResponse"
+        "400":
+          $ref: "#/components/responses/BadRequestProblem"
+        "500":
+          $ref: "#/components/responses/InternalErrorProblem"
+    post:
+      tags:
+        - Products
+      summary: Membuat produk baru (khusus ADMIN)
+      description: >
+        Menambahkan produk baru ke katalog. Memerlukan sesi valid dengan peran
+        `ADMIN` (`item:buat`). Nilai `pemilikId` selalu diisi di server dari ID
+        pengguna sesi. Jika `supplierId` tidak dikirim, endpoint menggunakan
+        supplier default `alam-zempol`. Jika `sku` tidak dikirim, server
+        menghasilkan SKU otomatis.
+      operationId: createProduct
+      security:
+        - SessionCookie: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ProductCreateInput"
+            example:
+              name: Lavender Bath Salt 250g
+              category: BODY CARE
+              size: 250g
+              unitPrice: 68000
+      responses:
+        "201":
+          description: Produk berhasil dibuat.
+          headers:
+            Location:
+              description: URI relatif resource produk yang baru dibuat.
+              required: true
+              schema:
+                type: string
+                example: /api/v1/products/cm1234567890abcdefghijklm
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProductSingleResponse"
+        "400":
+          $ref: "#/components/responses/BadRequestProblem"
+        "401":
+          $ref: "#/components/responses/UnauthorizedProblem"
+        "403":
+          $ref: "#/components/responses/ForbiddenProblem"
+        "404":
+          $ref: "#/components/responses/NotFoundProblem"
+        "409":
+          $ref: "#/components/responses/ConflictProblem"
+        "422":
+          $ref: "#/components/responses/ValidationProblem"
+        "500":
+          $ref: "#/components/responses/InternalErrorProblem"
+
+  /products/{id}:
+    parameters:
+      - $ref: "#/components/parameters/ProductId"
+    get:
+      tags:
+        - Products
+      summary: Mengambil detail satu produk publik
+      description: Mengembalikan detail satu produk berdasarkan ID CUID.
+      operationId: getProductById
+      responses:
+        "200":
+          description: Detail produk ditemukan.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProductSingleResponse"
+        "400":
+          $ref: "#/components/responses/BadRequestProblem"
+        "404":
+          $ref: "#/components/responses/NotFoundProblem"
+        "500":
+          $ref: "#/components/responses/InternalErrorProblem"
+    patch:
+      tags:
+        - Products
+      summary: Memperbarui sebagian field produk (khusus ADMIN)
+      description: >
+        Memperbarui satu atau lebih field produk. Memerlukan sesi valid dengan
+        peran `ADMIN` (`item:ubah`). Body kosong (`{}`) atau field yang tidak
+        valid ditolak dengan status 422.
+      operationId: updateProduct
+      security:
+        - SessionCookie: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ProductPatchInput"
+            example:
+              unitPrice: 72000
+      responses:
+        "200":
+          description: Produk berhasil diperbarui.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProductSingleResponse"
+        "400":
+          $ref: "#/components/responses/BadRequestProblem"
+        "401":
+          $ref: "#/components/responses/UnauthorizedProblem"
+        "403":
+          $ref: "#/components/responses/ForbiddenProblem"
+        "404":
+          $ref: "#/components/responses/NotFoundProblem"
+        "409":
+          $ref: "#/components/responses/ConflictProblem"
+        "422":
+          $ref: "#/components/responses/ValidationProblem"
+        "500":
+          $ref: "#/components/responses/InternalErrorProblem"
+    delete:
+      tags:
+        - Products
+      summary: Menghapus produk yang tidak berelasi (khusus ADMIN)
+      description: >
+        Menghapus produk berdasarkan ID CUID. Memerlukan sesi valid dengan peran
+        `ADMIN` (`item:hapus`). Jika produk masih dirujuk oleh `TransactionItem`
+        (`onDelete: Restrict`), operasi ditolak dengan 409.
+      operationId: deleteProduct
+      security:
+        - SessionCookie: []
+      responses:
+        "204":
+          description: Produk berhasil dihapus tanpa isi response.
+        "400":
+          $ref: "#/components/responses/BadRequestProblem"
+        "401":
+          $ref: "#/components/responses/UnauthorizedProblem"
+        "403":
+          $ref: "#/components/responses/ForbiddenProblem"
+        "404":
+          $ref: "#/components/responses/NotFoundProblem"
+        "409":
+          $ref: "#/components/responses/ConflictProblem"
+        "500":
+          $ref: "#/components/responses/InternalErrorProblem"
+
+  /products/{id}/transaction-items:
+    parameters:
+      - $ref: "#/components/parameters/ProductId"
+    get:
+      tags:
+        - Products
+      summary: Daftar item transaksi milik produk (khusus ADMIN)
+      description: >
+        Mengambil seluruh `TransactionItem` yang berelasi dengan satu `Product`
+        beserta ringkasan `Transaction` terkait. Dilindungi autentikasi dan izin
+        `transaksi:lihat-riwayat` (`ADMIN`) karena memuat data transaksi hotel.
+      operationId: listProductTransactionItems
+      security:
+        - SessionCookie: []
+      responses:
+        "200":
+          description: Daftar item transaksi untuk produk berhasil diambil.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProductTransactionItemListResponse"
+        "400":
+          $ref: "#/components/responses/BadRequestProblem"
+        "401":
+          $ref: "#/components/responses/UnauthorizedProblem"
+        "403":
+          $ref: "#/components/responses/ForbiddenProblem"
+        "404":
+          $ref: "#/components/responses/NotFoundProblem"
+        "500":
+          $ref: "#/components/responses/InternalErrorProblem"
+
+  /items/{id}:
+    parameters:
+      - $ref: "#/components/parameters/ProductId"
+    get:
+      tags:
+        - Items
+      summary: Membaca detail satu item sesuai kepemilikan objek
+      description: >
+        Memerlukan sesi valid. Untuk `ADMIN`, seluruh item dapat diakses. Untuk
+        `PENGGUNA`, query dibatasi oleh `cakupanItem(p)` (`pemilikId: p.id`);
+        item milik pengguna lain dikembalikan sebagai `404 Not Found` untuk
+        mencegah kebocoran keberadaan ID (*ID enumeration*).
+      operationId: getItemById
+      security:
+        - SessionCookie: []
+      responses:
+        "200":
+          description: Detail item ditemukan dalam cakupan pengguna.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ItemSingleResponse"
+        "400":
+          $ref: "#/components/responses/BadRequestProblem"
+        "401":
+          $ref: "#/components/responses/UnauthorizedProblem"
+        "404":
+          $ref: "#/components/responses/NotFoundProblem"
+        "500":
+          $ref: "#/components/responses/InternalErrorProblem"
+    patch:
+      tags:
+        - Items
+      summary: Memperbarui item dalam cakupan (khusus ADMIN)
+      description: >
+        Memerlukan sesi valid dengan peran `ADMIN` (`item:ubah`). `PENGGUNA`
+        ditolak dengan `403 Forbidden`.
+      operationId: updateItemById
+      security:
+        - SessionCookie: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ProductPatchInput"
+            example:
+              unitPrice: 45000
+      responses:
+        "200":
+          description: Item berhasil diperbarui.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ItemSingleResponse"
+        "400":
+          $ref: "#/components/responses/BadRequestProblem"
+        "401":
+          $ref: "#/components/responses/UnauthorizedProblem"
+        "403":
+          $ref: "#/components/responses/ForbiddenProblem"
+        "404":
+          $ref: "#/components/responses/NotFoundProblem"
+        "409":
+          $ref: "#/components/responses/ConflictProblem"
+        "422":
+          $ref: "#/components/responses/ValidationProblem"
+        "500":
+          $ref: "#/components/responses/InternalErrorProblem"
+    delete:
+      tags:
+        - Items
+      summary: Menghapus item dalam cakupan (khusus ADMIN)
+      description: >
+        Memerlukan sesi valid dengan peran `ADMIN` (`item:hapus`). `PENGGUNA`
+        ditolak dengan `403 Forbidden`. Jika item masih dirujuk transaksi,
+        mengembalikan `409 Conflict`.
+      operationId: deleteItemById
+      security:
+        - SessionCookie: []
+      responses:
+        "204":
+          description: Item berhasil dihapus tanpa isi response.
+        "400":
+          $ref: "#/components/responses/BadRequestProblem"
+        "401":
+          $ref: "#/components/responses/UnauthorizedProblem"
+        "403":
+          $ref: "#/components/responses/ForbiddenProblem"
+        "404":
+          $ref: "#/components/responses/NotFoundProblem"
+        "409":
+          $ref: "#/components/responses/ConflictProblem"
+        "500":
+          $ref: "#/components/responses/InternalErrorProblem"
+
+  /pengguna:
+    get:
+      tags:
+        - Pengguna
+      summary: Daftar pengguna (khusus ADMIN, DTO minimal)
+      description: >
+        Mengembalikan daftar akun pengguna dalam format DTO minimal
+        `{ id, name, email, role }` tanpa `passwordHash` maupun token sesi.
+        Memerlukan sesi valid (`401`) dan izin `pengguna:lihat` (`ADMIN`, `403`).
+      operationId: listPengguna
+      security:
+        - SessionCookie: []
+      responses:
+        "200":
+          description: Daftar pengguna berhasil diambil.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserListResponse"
+        "401":
+          $ref: "#/components/responses/UnauthorizedProblem"
+        "403":
+          $ref: "#/components/responses/ForbiddenProblem"
+        "500":
+          $ref: "#/components/responses/InternalErrorProblem"
+
+  /cuaca:
+    get:
+      tags:
+        - Cuaca
+      summary: Mengambil informasi cuaca wilayah distribusi hotel mitra (Bali)
+      description: >
+        Mengambil data suhu dan waktu terkini dari layanan cuaca eksternal
+        Open-Meteo (`latitude=-8.65`, `longitude=115.22`, `Asia/Makassar`).
+        Mengembalikan 503 Problem Details jika layanan eksternal tidak dapat
+        dihubungi, timeout, atau format respons berubah.
+      operationId: ambilCuaca
+      responses:
+        "200":
+          description: Informasi cuaca terkini berhasil diambil.
+          headers:
+            Cache-Control:
+              description: Direktif agar respons tidak disimpan di cache.
+              required: true
+              schema:
+                type: string
+                example: no-store
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Cuaca"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailableProblem"
+
+components:
+  securitySchemes:
+    SessionCookie:
+      type: apiKey
+      in: cookie
+      name: better-auth.session_token
+      description: >
+        Cookie sesi HttpOnly SameSite=Lax yang diterbitkan oleh Better Auth
+        melalui `/api/auth/sign-in/email` atau Server Action `masuk`.
+
+  parameters:
+    ProductId:
+      name: id
+      in: path
+      required: true
+      description: ID unik produk/item dalam format CUID.
+      schema:
+        $ref: "#/components/schemas/Cuid"
+
+  responses:
+    BadRequestProblem:
+      description: Permintaan tidak valid (JSON rusak, query invalid, atau format ID salah).
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/ProblemDetails"
+    UnauthorizedProblem:
+      description: Klien belum terautentikasi atau sesi tidak valid/kedaluwarsa.
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/ProblemDetails"
+    ForbiddenProblem:
+      description: Pengguna terautentikasi tetapi tidak memiliki izin peran untuk operasi ini.
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/ProblemDetails"
+    NotFoundProblem:
+      description: Resource tidak ditemukan atau berada di luar cakupan kepemilikan pengguna.
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/ProblemDetails"
+    ConflictProblem:
+      description: "Konflik data atau aturan integritas relasi (`P2002` / `P2003` / `onDelete: Restrict`)."
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/ProblemDetails"
+    ValidationProblem:
+      description: Validasi isi payload gagal (Unprocessable Entity).
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/ProblemDetails"
+    InternalErrorProblem:
+      description: Terjadi kesalahan internal pada server.
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/ProblemDetails"
+    ServiceUnavailableProblem:
+      description: Layanan eksternal sementara tidak dapat dihubungi.
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/ProblemDetails"
+
+  schemas:
+    Cuid:
+      type: string
+      pattern: "^[cC][0-9a-z]{6,}$"
+      description: Identifier CUID yang dihasilkan oleh Prisma.
+      example: cm1234567890abcdefghijklm
+
+    ProductCategory:
+      type: string
+      enum:
+        - SOAP
+        - FACE CARE
+        - BODY CARE
+        - HAIR CARE
+        - AROMA
+      description: Kategori produk yang didukung pada katalog StokVault.
+
+    Product:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - supplierId
+        - sku
+        - name
+        - category
+        - size
+        - unitPrice
+        - isActive
+        - createdAt
+        - updatedAt
+      properties:
+        id:
+          $ref: "#/components/schemas/Cuid"
+        supplierId:
+          $ref: "#/components/schemas/Cuid"
+        sku:
+          type: string
+          maxLength: 64
+          example: soap-natural-100
+        name:
+          type: string
+          minLength: 3
+          maxLength: 120
+          example: Natural Soap 100g
+        category:
+          $ref: "#/components/schemas/ProductCategory"
+        size:
+          type: string
+          minLength: 1
+          maxLength: 40
+          example: 100g
+        unitPrice:
+          type: integer
+          minimum: 1
+          maximum: 2147483647
+          example: 42000
+        isActive:
+          type: boolean
+          example: true
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+
+    Item:
+      allOf:
+        - $ref: "#/components/schemas/Product"
+        - type: object
+          properties:
+            pemilikId:
+              type:
+                - string
+                - "null"
+              description: ID pengguna pemilik item untuk penegakan kontrol kepemilikan.
+
+    ProductCreateInput:
+      type: object
+      additionalProperties: false
+      required:
+        - name
+        - category
+        - size
+        - unitPrice
+      properties:
+        supplierId:
+          $ref: "#/components/schemas/Cuid"
+        sku:
+          type: string
+          minLength: 1
+          maxLength: 64
+        name:
+          type: string
+          minLength: 3
+          maxLength: 120
+        category:
+          $ref: "#/components/schemas/ProductCategory"
+        size:
+          type: string
+          minLength: 1
+          maxLength: 40
+        unitPrice:
+          type: integer
+          minimum: 1
+          maximum: 2147483647
+        isActive:
+          type: boolean
+
+    ProductPatchInput:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        sku:
+          type: string
+          minLength: 1
+          maxLength: 64
+        name:
+          type: string
+          minLength: 3
+          maxLength: 120
+        category:
+          $ref: "#/components/schemas/ProductCategory"
+        size:
+          type: string
+          minLength: 1
+          maxLength: 40
+        unitPrice:
+          type: integer
+          minimum: 1
+          maximum: 2147483647
+        isActive:
+          type: boolean
+
+    PaginationMeta:
+      type: object
+      additionalProperties: false
+      required:
+        - halaman
+        - batas
+        - total
+        - totalHalaman
+      properties:
+        halaman:
+          type: integer
+          minimum: 1
+        batas:
+          type: integer
+          minimum: 1
+          maximum: 50
+        total:
+          type: integer
+          minimum: 0
+        totalHalaman:
+          type: integer
+          minimum: 0
+
+    ProductListResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - data
+        - meta
+      properties:
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/Product"
+        meta:
+          $ref: "#/components/schemas/PaginationMeta"
+
+    ProductSingleResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - data
+      properties:
+        data:
+          $ref: "#/components/schemas/Product"
+
+    ItemSingleResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - data
+      properties:
+        data:
+          $ref: "#/components/schemas/Item"
+
+    UserSummary:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - name
+        - email
+        - role
+      properties:
+        id:
+          type: string
+          example: cm1234567890abcdefghijklm
+        name:
+          type: string
+          example: Pengguna Uji
+        email:
+          type: string
+          format: email
+          example: pengguna@contoh.test
+        role:
+          type: string
+          enum:
+            - BUYER
+            - SELLER
+            - ADMIN
+          example: BUYER
+
+    UserListResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - data
+      properties:
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/UserSummary"
+
+    TransactionSummary:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - reference
+        - status
+        - deliveryStatus
+      properties:
+        id:
+          $ref: "#/components/schemas/Cuid"
+        reference:
+          type: string
+          example: TRX-2026-001
+        status:
+          type: string
+          example: PENDING
+        deliveryStatus:
+          type: string
+          example: PREPARING
+
+    ProductTransactionItem:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - transactionId
+        - productId
+        - skuSnapshot
+        - nameSnapshot
+        - categorySnapshot
+        - sizeSnapshot
+        - unitPriceSnapshot
+        - quantitySent
+        - quantityReceived
+        - remainingStock
+        - remainingStockCountedAt
+        - createdAt
+        - updatedAt
+        - transaction
+      properties:
+        id:
+          $ref: "#/components/schemas/Cuid"
+        transactionId:
+          $ref: "#/components/schemas/Cuid"
+        productId:
+          $ref: "#/components/schemas/Cuid"
+        skuSnapshot:
+          type: string
+        nameSnapshot:
+          type: string
+        categorySnapshot:
+          type: string
+        sizeSnapshot:
+          type: string
+        unitPriceSnapshot:
+          type: integer
+        quantitySent:
+          type: integer
+        quantityReceived:
+          type:
+            - integer
+            - "null"
+        remainingStock:
+          type:
+            - integer
+            - "null"
+        remainingStockCountedAt:
+          type:
+            - string
+            - "null"
+          format: date-time
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+        transaction:
+          $ref: "#/components/schemas/TransactionSummary"
+
+    ProductTransactionItemListResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - data
+        - meta
+      properties:
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/ProductTransactionItem"
+        meta:
+          type: object
+          additionalProperties: false
+          required:
+            - productId
+            - total
+          properties:
+            productId:
+              $ref: "#/components/schemas/Cuid"
+            total:
+              type: integer
+              minimum: 0
+
+    ProblemFieldError:
+      type: object
+      additionalProperties: false
+      required:
+        - field
+        - message
+      properties:
+        field:
+          type: string
+        message:
+          type: string
+
+    ProblemDetails:
+      type: object
+      additionalProperties: false
+      required:
+        - type
+        - title
+        - status
+        - detail
+      properties:
+        type:
+          type: string
+          format: uri
+          example: https://lockfaktur.local/problems/validation-error
+        title:
+          type: string
+          example: Unprocessable Entity
+        status:
+          type: integer
+          example: 422
+        detail:
+          type: string
+          example: Request payload failed validation.
+        instance:
+          type: string
+          example: /api/v1/products
+        errors:
+          type: array
+          items:
+            $ref: "#/components/schemas/ProblemFieldError"
+
+    Cuaca:
+      type: object
+      additionalProperties: false
+      required:
+        - suhuC
+        - waktu
+      properties:
+        suhuC:
+          type: number
+          example: 30.2
+        waktu:
+          type: string
+          example: "2026-12-20T14:00"

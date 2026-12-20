@@ -1,3 +1,4 @@
+
 generator client {
   provider = "prisma-client"
   output   = "../src/generated/prisma"
@@ -39,8 +40,8 @@ model User {
   id                         String            @id @default(cuid())
   email                      String            @unique
   name                       String
-  passwordHash               String
-  role                       String
+  passwordHash               String?
+  role                       String            @default("BUYER")
   supplierId                 String?
   hotelId                    String?
   isActive                   Boolean           @default(true)
@@ -56,13 +57,21 @@ model User {
   processedPayments          Payment[]         @relation("PaymentProcessor")
   auditEvents                AuditEvent[]      @relation("AuditActor")
 
+  emailVerified Boolean   @default(false)
+  image         String?
+  sessions      Session[]
+  accounts      Account[]
+  products      Product[]
+
   @@index([supplierId, role])
   @@index([hotelId, role])
+  @@map("user")
 }
 
 model Product {
   id               String            @id @default(cuid())
   supplierId       String
+  pemilikId        String?
   sku              String
   name             String
   category         String
@@ -72,10 +81,12 @@ model Product {
   createdAt        DateTime          @default(now())
   updatedAt        DateTime          @updatedAt
   supplier         Supplier          @relation(fields: [supplierId], references: [id], onDelete: Restrict)
+  pemilik          User?             @relation(fields: [pemilikId], references: [id], onDelete: Cascade)
   transactionItems TransactionItem[]
 
   @@unique([supplierId, sku])
   @@index([supplierId, isActive])
+  @@index([pemilikId])
 }
 
 model Transaction {
@@ -206,4 +217,52 @@ model AuditEvent {
 
   @@index([transactionId, createdAt])
   @@index([actorId, createdAt])
+}
+
+model Session {
+  id        String   @id
+  expiresAt DateTime
+  token     String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  ipAddress String?
+  userAgent String?
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([token])
+  @@index([userId])
+  @@map("session")
+}
+
+model Account {
+  id                    String    @id
+  accountId             String
+  providerId            String
+  userId                String
+  user                  User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  accessToken           String?
+  refreshToken          String?
+  idToken               String?
+  accessTokenExpiresAt  DateTime?
+  refreshTokenExpiresAt DateTime?
+  scope                 String?
+  password              String?
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+
+  @@index([userId])
+  @@map("account")
+}
+
+model Verification {
+  id         String   @id
+  identifier String
+  value      String
+  expiresAt  DateTime
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([identifier])
+  @@map("verification")
 }

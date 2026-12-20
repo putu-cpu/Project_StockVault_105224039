@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { PackageSearch } from "lucide-react";
 import { formatIDR } from "../data/mockData";
 import type { Item } from "../types";
@@ -5,24 +6,48 @@ import { ProductCatalogActions } from "./ProductRowActions";
 
 interface ProductCatalogTableProps {
   products: Item[];
+  diambilPada?: string;
+  cuacaSlot?: ReactNode;
+  canManage?: boolean;
 }
 
-export function ProductCatalogTable({ products }: ProductCatalogTableProps) {
+export function ProductCatalogTable({
+  products,
+  diambilPada,
+  cuacaSlot,
+  canManage = false,
+}: ProductCatalogTableProps) {
+  const formattedTime = diambilPada
+    ? new Date(diambilPada).toLocaleTimeString("id-ID", {
+        timeZone: "Asia/Jakarta",
+      })
+    : null;
+
   return (
     <div className="panel mt-4 overflow-hidden">
       <div className="panel-heading">
         <div>
           <h2>CV. Alam Zempol master catalog</h2>
           <p>Product changes sync to hotel order requests; existing order records remain unchanged.</p>
+          {formattedTime && (
+            <p className="mt-1 text-xs text-stone-500">
+              Data diambil pukul {formattedTime} WIB
+            </p>
+          )}
+          {cuacaSlot}
         </div>
-        <ProductCatalogActions />
+        {canManage ? <ProductCatalogActions /> : null}
       </div>
 
       {products.length === 0 ? (
         <div className="empty-state empty-state-compact">
           <span className="empty-state-mark"><PackageSearch aria-hidden="true" size={21} /></span>
           <h2>No products in the catalog</h2>
-          <p>Add the first product to make it available to hotel partners.</p>
+          <p>
+            {canManage
+              ? "Add the first product to make it available to hotel partners."
+              : "No active products are currently listed in the catalog."}
+          </p>
         </div>
       ) : (
         <div className="overflow-x-auto">
@@ -34,7 +59,7 @@ export function ProductCatalogTable({ products }: ProductCatalogTableProps) {
                 <th scope="col">Category</th>
                 <th scope="col">Package size</th>
                 <th scope="col" className="text-right">Unit price</th>
-                <th scope="col" className="text-right">Actions</th>
+                {canManage ? <th scope="col" className="text-right">Actions</th> : null}
               </tr>
             </thead>
             <tbody>
@@ -44,7 +69,9 @@ export function ProductCatalogTable({ products }: ProductCatalogTableProps) {
                   <td><span className="catalog-category-badge">{product.category}</span></td>
                   <td>{product.size}</td>
                   <td className="text-right font-semibold">{formatIDR(product.unitPrice)}</td>
-                  <td className="text-right"><ProductCatalogActions product={product} /></td>
+                  {canManage ? (
+                    <td className="text-right"><ProductCatalogActions product={product} /></td>
+                  ) : null}
                 </tr>
               ))}
             </tbody>
