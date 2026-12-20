@@ -11,7 +11,7 @@ import {
   transactionInclude,
 } from "../lib/transactions";
 import type { Transaction } from "../types";
-import { generateAuthenticatedSignature } from "../utils/crypto";
+import { signDeliveryPayload } from "../utils/digital-signature";
 
 const contractDurationSchema = z.union([
   z.literal(1),
@@ -391,7 +391,8 @@ export async function confirmHotelArrivalAction(input: {
 
 /**
  * Server Action: lockDeliveryAction
- * Verifies received quantities, signs with HMAC-SHA256, and permanently sets status = LOCKED in PostgreSQL.
+ * Verifies received quantities, signs with asymmetric Ed25519 digital signature,
+ * and permanently sets status = LOCKED in PostgreSQL.
  */
 export async function lockDeliveryAction(
   input: LockDeliveryInput,
@@ -490,8 +491,20 @@ export async function lockDeliveryAction(
         .sort(([left], [right]) => left.localeCompare(right)),
     ),
   };
-  const signature = generateAuthenticatedSignature(payloadSnapshot);
-  const signatureString = JSON.stringify(signature);
+  let signatureString: string;
+  try {
+    const signature = signDeliveryPayload(payloadSnapshot, {
+      signerRole: "BUYER",
+      signedAt: timestamp,
+    });
+    signatureString = JSON.stringify(signature);
+  } catch {
+    return {
+      success: false,
+      message:
+        "Konfigurasi kunci tanda tangan digital Ed25519 belum tersedia atau tidak valid.",
+    };
+  }
   const dbUser = await resolveDbUser(user, { hotelId: existing.hotelId });
 
   const updated = await prisma.$transaction(async (tx) => {
