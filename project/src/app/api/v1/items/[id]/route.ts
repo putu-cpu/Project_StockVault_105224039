@@ -14,6 +14,7 @@ import { ambilSesi } from "@/lib/dal";
 import { hapusItemMilik } from "@/lib/layanan/item";
 import { boleh, cakupanItem } from "@/lib/otorisasi";
 import { prisma } from "@/lib/prisma";
+import { extractClientIp, logSecurityEvent } from "@/lib/security-logger";
 import { cuidIdSchema, productPatchSchema } from "@/lib/validations";
 
 type ItemRouteContext = {
@@ -27,6 +28,21 @@ const itemSelect = {
 
 export async function GET(request: NextRequest, context: ItemRouteContext) {
   const instance = getRequestPathname(request);
+  const src_ip = extractClientIp(request);
+  const request_id = request.headers.get("x-request-id") ?? undefined;
+  const p = await ambilSesi();
+  if (!p) {
+    logSecurityEvent({
+      event_type: "auth_session_denied",
+      severity: "WARN",
+      request_id,
+      src_ip,
+      method: "GET",
+      path: instance,
+      status: 401,
+      outcome: "deny",
+      reason: "missing_or_invalid_session",
+    });
   const p = await ambilSesi();
   if (!p) {
     return problem(
@@ -53,6 +69,20 @@ export async function GET(request: NextRequest, context: ItemRouteContext) {
     });
 
     if (!item) {
+      logSecurityEvent({
+        event_type: "idor_object_not_found",
+        severity: "WARN",
+        request_id,
+        src_ip,
+        actor_id: p.id,
+        actor_role: p.peran,
+        method: "GET",
+        path: instance,
+        status: 404,
+        outcome: "deny",
+        reason: "item_not_found_or_out_of_scope",
+        metadata: { targetId: idResult.id },
+      });
       return problem(404, "Not Found", "Item tidak ditemukan.", instance);
     }
 

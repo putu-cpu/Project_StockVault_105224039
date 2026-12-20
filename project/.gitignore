@@ -49,3 +49,14 @@ yarn-error.log*
 # Session cookies / local HTTP artifacts
 *cookie*.txt
 body.json
+
+# TLS certs, keys, backups & local centralized logs
+infra/nginx/certs/
+*.key
+*.crt
+backups/
+*.dump
+*.dump.enc
+*.sha256
+security/evidence/central-logs-*.jsonl
+security/evidence/alerts-*.json

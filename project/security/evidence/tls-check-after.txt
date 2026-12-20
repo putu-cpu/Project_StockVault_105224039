@@ -1,0 +1,14 @@
+--- Date (UTC): 2026-12-20T09:16:07Z ---
+PROTOCOL -ssl3: REJECTED
+PROTOCOL -tls1: REJECTED
+PROTOCOL -tls1_1: REJECTED
+PROTOCOL -tls1_2: ACCEPTED
+PROTOCOL -tls1_3: ACCEPTED
+--- Security Headers ---
+server: nginx
+strict-transport-security: max-age=63072000; includeSubDomains; preload
+x-content-type-options: nosniff
+x-frame-options: DENY
+referrer-policy: strict-origin-when-cross-origin
+content-security-policy: default-src 'self'; img-src 'self' data: https:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'
+x-request-id: 1fd65f8be398dd3b42a04f0f494fcd05

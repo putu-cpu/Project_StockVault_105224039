@@ -1,0 +1,19 @@
+title = "StokVault Gitleaks Configuration (sec-0.3)"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Exclude generated build artifacts and explicitly synthetic placeholders only"
+paths = [
+  '''node_modules/''',
+  '''\.next/''',
+  '''project/security/sbom\.cdx\.json$''',
+  '''project/security/image-scan-(before|after)\.txt$''',
+  '''project/security/lynis-(before|after)\.txt$''',
+]
+regexes = [
+  '''postgresql://build_placeholder:placeholder@127\.0\.0\.1:5432/build_only''',
+  '''0123456789abcdef''',
+  '''fedcba9876543210''',
+]

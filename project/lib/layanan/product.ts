@@ -11,6 +11,13 @@ export async function daftarProductPublik() {
   cacheLife("hours");
   cacheTag("product");
 
+  if (process.env.BUILD_SKIP_DB_PRERENDER === "1") {
+    return {
+      items: [],
+      diambilPada: new Date().toISOString(),
+    };
+  }
+
   const items = await prisma.product.findMany({
     orderBy: { id: "asc" },
     select: productSelect,
