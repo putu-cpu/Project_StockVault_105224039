@@ -1,7 +1,9 @@
 "use server";
 
 import { randomUUID } from "node:crypto";
-import { revalidatePath } from "next/cache";
+import { revalidatePath, revalidateTag } from "next/cache";
+import { ambilSesi } from "../../../lib/dal";
+import { boleh } from "../../../lib/otorisasi";
 import { prisma } from "../../../lib/prisma";
 import { productSchema } from "../../../lib/validations";
 import { getSessionUser } from "../../lib/session";
@@ -14,10 +16,31 @@ export type CatalogActionResult =
   | { success: true; product?: Item }
   | { success: false; message: string; fieldErrors?: CatalogFieldErrors };
 
-async function getSellerSupplierId(): Promise<string | CatalogActionResult> {
-  const user = await getSessionUser();
-  if (!isAuthorized(user, "catalog:write")) {
-    return { success: false, message: "Only an authenticated supplier can manage the master catalog." };
+type CatalogActor = {
+  supplierId: string;
+  pemilikId?: string;
+};
+
+async function getCatalogActor(): Promise<CatalogActor | CatalogActionResult> {
+  const sesi = await ambilSesi();
+  const isAdmin =
+    boleh(sesi, "item:buat") &&
+    boleh(sesi, "item:ubah") &&
+    boleh(sesi, "item:hapus");
+
+  let legacyUser = undefined;
+  if (!isAdmin) {
+    legacyUser = await getSessionUser();
+    if (!isAuthorized(legacyUser, "catalog:write")) {
+      return {
+        success: false,
+        message: "Only an authenticated admin or supplier can manage the master catalog.",
+      };
+    }
+  }
+
+  if (isAdmin && sesi?.supplierId) {
+    return { supplierId: sesi.supplierId, pemilikId: sesi.id };
   }
 
   const supplier = await prisma.supplier.findUnique({
@@ -28,11 +51,14 @@ async function getSellerSupplierId(): Promise<string | CatalogActionResult> {
     return { success: false, message: "CV. Alam Zempol is not configured in the database. Run the Prisma seed first." };
   }
 
-  return supplier.id;
+  return {
+    supplierId: supplier.id,
+    pemilikId: isAdmin && sesi ? sesi.id : undefined,
+  };
 }
 
-function isActionError(value: string | CatalogActionResult): value is CatalogActionResult {
-  return typeof value !== "string";
+function isActionError(value: CatalogActor | CatalogActionResult): value is CatalogActionResult {
+  return "success" in value;
 }
 
 function parseProduct(input: unknown) {
@@ -83,13 +109,14 @@ export async function createProduct(input: unknown): Promise<CatalogActionResult
   const parsed = parseProduct(input);
   if (!parsed.success) return parsed;
 
-  const supplierId = await getSellerSupplierId();
-  if (isActionError(supplierId)) return supplierId;
+  const actor = await getCatalogActor();
+  if (isActionError(actor)) return actor;
 
   try {
     const product = await prisma.product.create({
       data: {
-        supplierId,
+        supplierId: actor.supplierId,
+        ...(actor.pemilikId ? { pemilikId: actor.pemilikId } : {}),
         sku: `manual-${randomUUID()}`,
         name: parsed.data.name,
         category: parsed.data.category,
@@ -98,7 +125,9 @@ export async function createProduct(input: unknown): Promise<CatalogActionResult
       },
       select: { id: true, name: true, category: true, size: true, unitPrice: true },
     });
+    revalidateTag("product", "max");
     revalidatePath("/");
+    revalidatePath("/katalog");
     return { success: true, product: toItem(product) };
   } catch (error) {
     console.error("Could not create master catalog product.", error);
@@ -110,12 +139,12 @@ export async function updateProduct(id: string, input: unknown): Promise<Catalog
   const parsed = parseProduct(input);
   if (!parsed.success) return parsed;
 
-  const supplierId = await getSellerSupplierId();
-  if (isActionError(supplierId)) return supplierId;
+  const actor = await getCatalogActor();
+  if (isActionError(actor)) return actor;
 
   try {
     const product = await prisma.product.update({
-      where: { id, supplierId, isActive: true },
+      where: { id, supplierId: actor.supplierId, isActive: true },
       data: {
         name: parsed.data.name,
         category: parsed.data.category,
@@ -124,7 +153,9 @@ export async function updateProduct(id: string, input: unknown): Promise<Catalog
       },
       select: { id: true, name: true, category: true, size: true, unitPrice: true },
     });
+    revalidateTag("product", "max");
     revalidatePath("/");
+    revalidatePath("/katalog");
     return { success: true, product: toItem(product) };
   } catch (error) {
     console.error("Could not update master catalog product.", error);
@@ -133,12 +164,12 @@ export async function updateProduct(id: string, input: unknown): Promise<Catalog
 }
 
 export async function deleteProduct(id: string): Promise<CatalogActionResult> {
-  const supplierId = await getSellerSupplierId();
-  if (isActionError(supplierId)) return supplierId;
+  const actor = await getCatalogActor();
+  if (isActionError(actor)) return actor;
 
   try {
     const product = await prisma.product.findFirst({
-      where: { id, supplierId, isActive: true },
+      where: { id, supplierId: actor.supplierId, isActive: true },
       select: { id: true },
     });
     if (!product) {
@@ -156,7 +187,9 @@ export async function deleteProduct(id: string): Promise<CatalogActionResult> {
     }
 
     await prisma.product.delete({ where: { id: product.id } });
+    revalidateTag("product", "max");
     revalidatePath("/");
+    revalidatePath("/katalog");
     return { success: true };
   } catch (error) {
     console.error("Could not delete master catalog product.", error);

@@ -12,7 +12,7 @@ import {
 import { getPrismaErrorCode, productSelect } from "@/lib/api/products";
 import { ambilSesi } from "@/lib/dal";
 import { hapusItemMilik } from "@/lib/layanan/item";
-import { cakupanItem } from "@/lib/otorisasi";
+import { boleh, cakupanItem } from "@/lib/otorisasi";
 import { prisma } from "@/lib/prisma";
 import { cuidIdSchema, productPatchSchema } from "@/lib/validations";
 
@@ -71,6 +71,15 @@ export async function PATCH(request: NextRequest, context: ItemRouteContext) {
       401,
       "Unauthorized",
       "Autentikasi diperlukan untuk memperbarui item.",
+      instance,
+    );
+  }
+
+  if (!boleh(p, "item:ubah")) {
+    return problem(
+      403,
+      "Forbidden",
+      "Hanya admin yang dapat mengubah item.",
       instance,
     );
   }
@@ -137,6 +146,15 @@ export async function DELETE(request: NextRequest, context: ItemRouteContext) {
       401,
       "Unauthorized",
       "Autentikasi diperlukan untuk menghapus item.",
+      instance,
+    );
+  }
+
+  if (!boleh(p, "item:hapus")) {
+    return problem(
+      403,
+      "Forbidden",
+      "Hanya admin yang dapat menghapus item.",
       instance,
     );
   }

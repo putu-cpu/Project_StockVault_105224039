@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import Link from "next/link";
 import type { Metadata } from "next";
+import { connection } from "next/server";
 import {
   ArrowLeft,
   CheckCircle2,
@@ -43,6 +44,7 @@ export default function TransactionVerificationPage({ params }: PageProps) {
 }
 
 async function TransactionVerificationContent({ params }: PageProps) {
+  await connection();
   const { id } = await params;
 
   const samplePayload = {

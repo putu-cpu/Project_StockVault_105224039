@@ -61,6 +61,10 @@ export async function hapusItemMilik(
   p: Pengguna,
   id: string,
 ): Promise<{ count: number }> {
+  if (!boleh(p, "item:hapus")) {
+    throw new Error("Akses ditolak: hanya admin yang dapat menghapus item.");
+  }
+
   return prisma.product.deleteMany({
     where: {
       id,

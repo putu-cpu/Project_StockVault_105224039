@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { revalidateTag } from "next/cache";
 import { NextRequest } from "next/server";
+import { ambilSesi } from "@/lib/dal";
 import { prisma } from "@/lib/prisma";
 import { GET as listProducts, POST as createProduct } from "./route";
 import {
@@ -10,8 +11,12 @@ import {
 } from "./[id]/route";
 import { GET as getProductTransactionItems } from "./[id]/transaction-items/route";
 
+vi.mock("server-only", () => ({}));
 vi.mock("next/cache", () => ({
   revalidateTag: vi.fn(),
+}));
+vi.mock("@/lib/dal", () => ({
+  ambilSesi: vi.fn(),
 }));
 
 vi.mock("@/lib/prisma", () => ({
@@ -52,6 +57,15 @@ const sampleProduct = {
 describe("/api/v1/products REST handlers", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.mocked(ambilSesi).mockResolvedValue({
+      id: "cm000000000000000000admin",
+      peran: "ADMIN",
+      name: "Admin",
+      email: "admin@test.local",
+      roleAsli: "ADMIN",
+      supplierId: null,
+      hotelId: null,
+    });
   });
 
   it("GET /products returns paginated data and meta", async () => {
@@ -195,7 +209,31 @@ describe("/api/v1/products REST handlers", () => {
     expect(conflictRes.status).toBe(409);
   });
 
-  it("GET /products/[id]/transaction-items returns related items", async () => {
+  it("GET /products/[id]/transaction-items enforces 401/403 and returns related items for ADMIN", async () => {
+    vi.mocked(ambilSesi).mockResolvedValueOnce(null);
+    const unauthRes = await getProductTransactionItems(
+      new NextRequest(`http://localhost:3000/api/v1/products/${SAMPLE_ID}/transaction-items`),
+      { params: Promise.resolve({ id: SAMPLE_ID }) },
+    );
+    expect(unauthRes.status).toBe(401);
+    expect(unauthRes.headers.get("content-type")).toBe("application/problem+json");
+
+    vi.mocked(ambilSesi).mockResolvedValueOnce({
+      id: "cm000000000000000000buyer",
+      peran: "PENGGUNA",
+      name: "Buyer",
+      email: "buyer@test.local",
+      roleAsli: "BUYER",
+      supplierId: null,
+      hotelId: null,
+    });
+    const forbiddenRes = await getProductTransactionItems(
+      new NextRequest(`http://localhost:3000/api/v1/products/${SAMPLE_ID}/transaction-items`),
+      { params: Promise.resolve({ id: SAMPLE_ID }) },
+    );
+    expect(forbiddenRes.status).toBe(403);
+    expect(forbiddenRes.headers.get("content-type")).toBe("application/problem+json");
+
     mockedPrisma.product.findUnique.mockResolvedValue({
       id: SAMPLE_ID,
       transactionItems: [{ id: "cm11111111111111111111111", quantitySent: 20 }],
