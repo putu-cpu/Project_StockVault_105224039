@@ -1,0 +1,11 @@
+--- Compose services ---
+NAME               IMAGE                      COMMAND                  SERVICE   CREATED              STATUS                            PORTS
+stokvault-app      stokvault:sec-0.3          "docker-entrypoint.s…"   app       About a minute ago   Up 3 seconds (health: starting)   3000/tcp
+stokvault-db       postgres:17-alpine         "docker-entrypoint.s…"   db        About a minute ago   Up 3 seconds (health: starting)   5432/tcp
+stokvault-proxy    nginx:1.27-alpine          "/docker-entrypoint.…"   proxy     About a minute ago   Up 3 seconds                      0.0.0.0:80->80/tcp, [::]:80->80/tcp, 0.0.0.0:443->443/tcp, [::]:443->443/tcp
+stokvault-syslog   stokvault-syslog:sec-0.3   "rsyslogd -n -f /etc…"   syslog    About a minute ago   Up 3 seconds                      5514/tcp
+--- Published host ports (must NOT include 3000 or 5432) ---
+service=proxy user=root cap_drop=["ALL"] nets=[project_backend project_edge project_logging ] ports={"443/tcp":[{"HostIp":"0.0.0.0","HostPort":"443"},{"HostIp":"::","HostPort":"443"}],"80/tcp":[{"HostIp":"0.0.0.0","HostPort":"80"},{"HostIp":"::","HostPort":"80"}]}
+service=app user=nextjs cap_drop=["ALL"] nets=[project_backend project_logging ] ports={"3000/tcp":null}
+service=db user=root cap_drop=["ALL"] nets=[project_backend project_logging ] ports={"5432/tcp":null}
+service=syslog user=root cap_drop=["ALL"] nets=[project_logging ] ports={"5514/tcp":null}

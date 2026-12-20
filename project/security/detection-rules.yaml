@@ -1,0 +1,113 @@
+# StokVault sec-0.3 Security Detection Rules
+# Consumed by: project/scripts/security/evaluate-alerts.py
+# Format: YAML-compatible structured specification (baseline vs tuned parameters)
+
+version: "1.0"
+timezone: "UTC"
+central_log_sources:
+  - "stokvault-proxy (Nginx JSON access log: /var/log/central/proxy-access.jsonl)"
+  - "stokvault-app (NDJSON security logger: lib/security-logger.ts)"
+  - "stokvault-db (PostgreSQL UTC connections/DDL logs)"
+  - "host syslog/rsyslog (UFW/SSH forwarded to tcp://127.0.0.1:5514)"
+
+rules:
+  - id: DET-01
+    name: "Brute-Force / Credential Stuffing on Auth Endpoint"
+    mitre: "T1110"
+    owasp: "A07:2025"
+    severity: "HIGH"
+    source: "stokvault-proxy | stokvault-app"
+    description: "Repeated failed sign-in attempts (HTTP 401/429) from a single source IP."
+    baseline:
+      path_prefix: "/api/auth/"
+      statuses: [401, 429]
+      threshold: 2
+      window_seconds: 120
+      exclude_paths: []
+      allowlist_ips: []
+    tuned:
+      path_prefix: "/api/auth/sign-in"
+      statuses: [401, 429]
+      threshold: 5
+      window_seconds: 60
+      exclude_paths: ["/api/auth/get-session"]
+      allowlist_ips: []
+    tuning_rationale: "Baseline flagged normal users checking get-session while logged out or mistyping a password twice. Tuned rule scopes strictly to sign-in with threshold 5 in 60s."
+
+  - id: DET-02
+    name: "Privilege Escalation / Unauthorized RBAC Probe"
+    mitre: "T1548"
+    owasp: "A01:2025"
+    severity: "HIGH"
+    source: "stokvault-proxy | stokvault-app"
+    description: "Repeated HTTP 403 Forbidden responses on privileged admin/management endpoints."
+    baseline:
+      path_prefixes: ["/api/v1/pengguna", "/api/v1/products", "/api/v1/items"]
+      statuses: [403]
+      threshold: 1
+      window_seconds: 120
+      exclude_methods: []
+    tuned:
+      path_prefixes: ["/api/v1/pengguna", "/api/v1/products", "/api/v1/items"]
+      statuses: [403]
+      threshold: 3
+      window_seconds: 120
+      exclude_methods: ["OPTIONS"]
+    tuning_rationale: "Single 403 can happen when an authenticated buyer accidentally clicks an admin URL or stale bookmark. Threshold 3 within 120s isolates deliberate probing."
+
+  - id: DET-03
+    name: "IDOR / Object Enumeration Sweep"
+    mitre: "T1087"
+    owasp: "A01:2025"
+    severity: "MEDIUM"
+    source: "stokvault-proxy | stokvault-app"
+    description: "Multiple HTTP 404 lookups across distinct resource IDs within a short time window."
+    baseline:
+      path_prefixes: ["/"]
+      statuses: [404]
+      threshold: 3
+      min_distinct_paths: 1
+      window_seconds: 60
+      exclude_paths: []
+    tuned:
+      path_prefixes: ["/api/v1/items/", "/api/v1/products/"]
+      statuses: [401, 404]
+      threshold: 4
+      min_distinct_paths: 4
+      window_seconds: 60
+      exclude_paths: ["/favicon.ico", "/robots.txt", "/_next/", "/api/health"]
+    tuning_rationale: "Baseline triggered false positives from missing browser assets (/favicon.ico, /_next/*) and repeated reloads of one deleted page. Tuned rule scopes to API item/product paths and requires 4 distinct IDs returning 401/404 in 60s (catching both unauthenticated and cross-tenant IDOR sweeps)."
+
+  - id: DET-04
+    name: "Injection, Path Traversal, or Recon Scanner Probe"
+    mitre: "T1190 / T1595"
+    owasp: "A05:2025"
+    severity: "HIGH"
+    source: "stokvault-proxy"
+    description: "HTTP requests containing SQLi/XSS/traversal indicators, sensitive dotfiles, or scanner User-Agents."
+    baseline:
+      patterns: ["../", "%2e%2e", "union", "select", "<script", "/.env", "wp-login", "sqlmap", "nikto", "nmap"]
+      threshold: 1
+      exclude_user_agents: []
+    tuned:
+      patterns: ["../", "%2e%2e", "union%20select", "union+select", "union select", "<script", "%3cscript", "/.env", "/.git", "wp-login.php", "sqlmap", "nikto", "nmap scripting"]
+      threshold: 1
+      exclude_user_agents: ["StokVault-HealthMonitor/1.0"]
+    tuning_rationale: "Bare keywords 'union' and 'select' matched legitimate Indonesian/English product queries (e.g., 'cotton select' or 'union towel'). Tuned patterns match actual exploit syntax."
+
+  - id: DET-05
+    name: "Cryptographic Integrity Failure or Revoked Vault Key Use"
+    mitre: "T1565"
+    owasp: "A04:2025"
+    severity: "CRITICAL"
+    source: "stokvault-app"
+    description: "Immediate alert on Ed25519 signature verification failure, AAD mismatch, or revoked vault key access."
+    baseline:
+      event_types: ["signature_verification_failed", "vault_key_revoked", "vault_access_denied"]
+      threshold: 1
+      window_seconds: 300
+    tuned:
+      event_types: ["signature_verification_failed", "vault_key_revoked", "vault_access_denied"]
+      threshold: 1
+      window_seconds: 300
+    tuning_rationale: "Zero-tolerance rule: even a single cryptographic tampering or revoked-key attempt requires immediate analyst triage."

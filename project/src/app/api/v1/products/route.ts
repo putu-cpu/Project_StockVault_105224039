@@ -5,6 +5,7 @@ import { prisma } from "@/lib/prisma";
 import type { Prisma } from "@/src/generated/prisma/client";
 import { ambilSesi } from "@/lib/dal";
 import { boleh } from "@/lib/otorisasi";
+import { extractClientIp, logSecurityEvent } from "@/lib/security-logger";
 import { productCreateSchema, productListQuerySchema } from "@/lib/validations";
 import {
   conflictProblem,
@@ -77,8 +78,21 @@ export async function GET(request: NextRequest) {
 
 export async function POST(request: NextRequest) {
   const instance = getRequestPathname(request);
+  const src_ip = extractClientIp(request);
+  const request_id = request.headers.get("x-request-id") ?? undefined;
   const p = await ambilSesi();
   if (!p) {
+    logSecurityEvent({
+      event_type: "auth_session_denied",
+      severity: "WARN",
+      request_id,
+      src_ip,
+      method: "POST",
+      path: instance,
+      status: 401,
+      outcome: "deny",
+      reason: "missing_or_invalid_session",
+    });
     return problem(
       401,
       "Unauthorized",
@@ -88,6 +102,19 @@ export async function POST(request: NextRequest) {
   }
 
   if (!boleh(p, "item:buat")) {
+    logSecurityEvent({
+      event_type: "rbac_access_denied",
+      severity: "HIGH",
+      request_id,
+      src_ip,
+      actor_id: p.id,
+      actor_role: p.peran,
+      method: "POST",
+      path: instance,
+      status: 403,
+      outcome: "deny",
+      reason: "missing_permission_item_buat",
+    });
     return problem(
       403,
       "Forbidden",

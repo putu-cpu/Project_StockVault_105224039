@@ -1,0 +1,46 @@
+=== StokVault Time Synchronization Check (UTC) ===
+Host UTC time: 2026-12-20T09:16:18.198018892Z
+--- timedatectl status ---
+               Local time: Sun 2026-12-20 16:16:18 WIB
+           Universal time: Sun 2026-12-20 09:16:18 UTC
+                 RTC time: Sun 2026-12-20 09:16:18
+                Time zone: Asia/Jakarta (WIB, +0700)
+System clock synchronized: yes
+              NTP service: active
+          RTC in local TZ: no
+--- chronyc tracking ---
+Reference ID    : 5BBD5B70 (ntp-nts-2.ps6.canonical.com)
+Stratum         : 3
+Ref time (UTC)  : Sun Dec 20 09:16:10 2026
+System time     : 0.080535650 seconds slow of NTP time
+Last offset     : -0.080444373 seconds
+RMS offset      : 0.080444373 seconds
+Frequency       : 6.207 ppm slow
+Residual freq   : -6642.290 ppm
+Skew            : 1.426 ppm
+Root delay      : 0.313119590 seconds
+Root dispersion : 0.063118711 seconds
+Update interval : 0.0 seconds
+Leap status     : Normal
+--- chronyc sources ---
+
+  .-- Source mode  '^' = server, '=' = peer, '#' = local clock.
+ / .- Source state '*' = current best, '+' = combined, '-' = not combined,
+| /             'x' = may be in error, '~' = too variable, '?' = unusable.
+||                                                 .- xxxx [ yyyy ] +/- zzzz
+||      Reachability register (octal) -.           |  xxxx = adjusted offset,
+||      Log2(Polling interval) --.      |          |  yyyy = measured offset,
+||                                \     |          |  zzzz = estimated error.
+||                                 |    |           \
+MS Name/IP address         Stratum Poll Reach LastRx Last sample               
+===============================================================================
+^- ntp-nts-2.ps5.canonical.>     2   6    17     6    +39ms[  +39ms] +/-  139ms
+^- ntp-nts-3.ps5.canonical.>     2   6    45     3    +41ms[  +41ms] +/-  142ms
+^* ntp-nts-2.ps6.canonical.>     2   6    17     8   -159us[  -81ms] +/-  159ms
+^- ntp-nts-3.ps6.canonical.>     2   6    17     6    +21ms[  +21ms] +/-  185ms
+^- ntp-nts-1.ps5.canonical.>     2   6    65     3    +13ms[  +13ms] +/-  119ms
+--- Container UTC clock drift check ---
+  stokvault-proxy: 2026-12-20T09:16:19Z
+  stokvault-app: 2026-12-20T09:16:20Z
+  stokvault-db: 2026-12-20T09:16:21Z
+  stokvault-syslog: 2026-12-20T09:16:22Z
