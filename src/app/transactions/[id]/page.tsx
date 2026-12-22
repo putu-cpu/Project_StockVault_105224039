@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import Link from "next/link";
 import type { Metadata } from "next";
+import { connection } from "next/server";
 import {
   ArrowLeft,
   CheckCircle2,
@@ -10,7 +11,11 @@ import {
   Lock,
   ShieldCheck,
 } from "lucide-react";
-import { generateAuthenticatedSignature } from "@/src/utils/crypto";
+import {
+  generateEd25519KeyPair,
+  signDeliveryPayload,
+  verifyDeliverySignature,
+} from "@/src/utils/digital-signature";
 
 interface PageProps {
   params: Promise<{ id: string }>;
@@ -20,7 +25,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   const { id } = await params;
   return {
     title: `Verifikasi Transaksi ${id} | StokVault`,
-    description: `Contoh paket autentikasi HMAC-SHA256 untuk transaksi konsinyasi ${id}.`,
+    description: `Verifikasi tanda tangan digital Ed25519 untuk transaksi konsinyasi ${id}.`,
   };
 }
 
@@ -43,6 +48,7 @@ export default function TransactionVerificationPage({ params }: PageProps) {
 }
 
 async function TransactionVerificationContent({ params }: PageProps) {
+  await connection();
   const { id } = await params;
 
   const samplePayload = {
@@ -52,7 +58,21 @@ async function TransactionVerificationContent({ params }: PageProps) {
     totalItems: 0,
     itemsJson: "[]",
   };
-  const signature = generateAuthenticatedSignature(samplePayload);
+  const configuredPrivateKey = process.env.STOKVAULT_SIGNING_PRIVATE_KEY_PEM;
+  const configuredPublicKey = process.env.STOKVAULT_SIGNING_PUBLIC_KEY_PEM;
+  const isEphemeralDemo = !configuredPrivateKey || !configuredPublicKey;
+  const keyPair = isEphemeralDemo ? generateEd25519KeyPair("demo-ephemeral-ed25519") : null;
+  const signature = signDeliveryPayload(samplePayload, {
+    privateKeyPem: configuredPrivateKey ?? keyPair!.privateKeyPem,
+    keyId: keyPair?.keyId ?? process.env.STOKVAULT_SIGNING_KEY_ID,
+    signerRole: "BUYER",
+    signedAt: samplePayload.timestamp,
+  });
+  const verified = verifyDeliverySignature(
+    samplePayload,
+    signature,
+    configuredPublicKey ?? keyPair!.publicKeyPem,
+  );
 
   return (
     <>
@@ -88,7 +108,7 @@ async function TransactionVerificationContent({ params }: PageProps) {
             </div>
             <div className="flex items-center gap-2 px-3 py-1.5 bg-emerald-50 text-emerald-800 rounded-full border border-emerald-200 text-xs font-semibold">
               <ShieldCheck size={16} className="text-emerald-600" />
-              HMAC-SHA256 sample · not a stored record
+              Ed25519 {verified ? "verified" : "invalid"} · {isEphemeralDemo ? "ephemeral demo key" : "configured key"}
             </div>
           </div>
 
@@ -96,13 +116,17 @@ async function TransactionVerificationContent({ params }: PageProps) {
           <div className="space-y-3">
             <h2 className="text-xs font-bold uppercase tracking-wider text-stone-500 flex items-center gap-2">
               <Hash size={14} />
-              Paket Authenticated Signature (Parameter: {id})
+              Amplop Tanda Tangan Digital Ed25519 (Parameter: {id})
             </h2>
             <div className="p-4 bg-stone-950 text-emerald-400 font-mono text-xs rounded-lg break-all border border-stone-800 space-y-2">
-              <div className="text-stone-400 text-[11px]">// Contoh autentikasi, bukan catatan transaksi tersimpan:</div>
-              <div>HMAC-SHA256: {signature.authTag}</div>
-              <div>Nonce: {signature.nonce}</div>
+              <div className="text-stone-400 text-[11px]">// Contoh tanda tangan digital asimetris, bukan catatan transaksi tersimpan:</div>
+              <div>Algorithm: {signature.algorithm} (v{signature.version})</div>
+              <div>Key ID: {signature.keyId}</div>
+              <div>Public Key Fingerprint (SHA-256): {signature.publicKeyFingerprint}</div>
+              <div>Nonce (128-bit): {signature.nonce}</div>
               <div>AAD: {signature.aad}</div>
+              <div>Signature (Base64): {signature.signature}</div>
+              <div>Public-Key Verification: {verified ? "VALID" : "INVALID"}</div>
             </div>
           </div>
 

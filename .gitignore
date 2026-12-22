@@ -45,3 +45,8 @@ yarn-error.log*
 # Local SQLite databases
 /dev.db
 /dev.db-journal
+
+# Session cookies / local HTTP artifacts
+*cookie*.txt
+body.json
+.lab/

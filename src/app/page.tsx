@@ -38,6 +38,7 @@ async function DashboardLoader() {
         <ProductCatalogTable
           products={catalogData.items}
           diambilPada={catalogData.diambilPada}
+          canManage={user?.role === "SELLER"}
         />
       }
     />

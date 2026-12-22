@@ -4,6 +4,12 @@ import { getSessionUser } from "../../lib/session";
 import { prisma } from "../../../lib/prisma";
 import { createProduct, deleteProduct, updateProduct } from "./catalog";
 
+vi.mock("server-only", () => ({}));
+vi.mock("next/cache", () => ({
+  revalidatePath: vi.fn(),
+  revalidateTag: vi.fn(),
+}));
+vi.mock("../../../lib/dal", () => ({ ambilSesi: vi.fn().mockResolvedValue(null) }));
 vi.mock("../../lib/session", () => ({ getSessionUser: vi.fn() }));
 vi.mock("../../../lib/prisma", () => ({
   prisma: {
@@ -35,7 +41,7 @@ describe.each(demoUsers.slice(1))("catalog writes for buyer account $email", (bu
   ])("denies %s before any database lookup", async (_operation, invoke) => {
     await expect(invoke()).resolves.toMatchObject({
       success: false,
-      message: "Only an authenticated supplier can manage the master catalog.",
+      message: "Only an authenticated admin or supplier can manage the master catalog.",
     });
     expect(findSupplier).not.toHaveBeenCalled();
   });
@@ -54,7 +60,7 @@ describe("catalog writes without a session", () => {
   ])("denies %s before any database lookup", async (_operation, invoke) => {
     await expect(invoke()).resolves.toMatchObject({
       success: false,
-      message: "Only an authenticated supplier can manage the master catalog.",
+      message: "Only an authenticated admin or supplier can manage the master catalog.",
     });
     expect(findSupplier).not.toHaveBeenCalled();
   });

@@ -12,9 +12,12 @@ describe("lib/otorisasi (deny-by-default & cakupanItem)", () => {
     }
   });
 
-  it("mengizinkan PENGGUNA hanya untuk item:buat dan menolak izin admin", () => {
-    expect(boleh(pengguna, "item:buat")).toBe(true);
+  it("menolak seluruh izin item dan admin bagi PENGGUNA biasa", () => {
+    expect(boleh(pengguna, "item:buat")).toBe(false);
+    expect(boleh(pengguna, "item:ubah")).toBe(false);
+    expect(boleh(pengguna, "item:hapus")).toBe(false);
     expect(boleh(pengguna, "item:kelola-semua")).toBe(false);
+    expect(boleh(pengguna, "transaksi:lihat-riwayat")).toBe(false);
     expect(boleh(pengguna, "pengguna:lihat")).toBe(false);
     expect(boleh(pengguna, "pengguna:ubah-peran")).toBe(false);
   });

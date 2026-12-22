@@ -1,0 +1,9 @@
+HTTP/1.1 404 Not Found
+Vary: rsc, next-router-state-tree, next-router-prefetch, next-router-segment-prefetch, Accept-Encoding
+content-type: application/problem+json
+Date: Mon, 21 Dec 2026 16:30:51 GMT
+Connection: keep-alive
+Keep-Alive: timeout=5
+Transfer-Encoding: chunked
+
+{"type":"https://lockfaktur.local/problems/not-found","title":"Not Found","status":404,"detail":"Item tidak ditemukan.","instance":"/api/v1/items/cmxxhjjjy0000lciyxalytzgu"}

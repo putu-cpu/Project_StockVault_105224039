@@ -3,6 +3,8 @@ import { revalidateTag } from "next/cache";
 import type { NextRequest } from "next/server";
 import { prisma } from "@/lib/prisma";
 import type { Prisma } from "@/src/generated/prisma/client";
+import { ambilSesi } from "@/lib/dal";
+import { boleh } from "@/lib/otorisasi";
 import { productCreateSchema, productListQuerySchema } from "@/lib/validations";
 import {
   conflictProblem,
@@ -11,6 +13,7 @@ import {
   invalidQueryProblem,
   notFoundProblem,
   parseJsonBody,
+  problem,
   validationProblem,
 } from "@/lib/api/problem";
 import { getPrismaErrorCode, productSelect } from "@/lib/api/products";
@@ -74,6 +77,25 @@ export async function GET(request: NextRequest) {
 
 export async function POST(request: NextRequest) {
   const instance = getRequestPathname(request);
+  const p = await ambilSesi();
+  if (!p) {
+    return problem(
+      401,
+      "Unauthorized",
+      "Autentikasi diperlukan untuk menambah produk.",
+      instance,
+    );
+  }
+
+  if (!boleh(p, "item:buat")) {
+    return problem(
+      403,
+      "Forbidden",
+      "Hanya admin yang dapat menambah produk.",
+      instance,
+    );
+  }
+
   const bodyResult = await parseJsonBody(request);
 
   if (!bodyResult.ok) {
@@ -107,6 +129,7 @@ if (!parsedBody.success) {
     const created = await prisma.product.create({
       data: {
         supplierId: supplier.id,
+        pemilikId: p.id,
         sku,
         name: parsedBody.data.name,
         category: parsedBody.data.category,

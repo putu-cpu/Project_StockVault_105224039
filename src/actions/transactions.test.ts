@@ -9,20 +9,26 @@ import {
   updateDeliveryStatusAction,
 } from "./transactions";
 
-const { generateDataHashMock, generateAuthenticatedSignatureMock } = vi.hoisted(() => ({
-  generateDataHashMock: vi.fn(() => "synthetic-test-signature"),
-  generateAuthenticatedSignatureMock: vi.fn(() => ({
+const { signDeliveryPayloadMock } = vi.hoisted(() => ({
+  signDeliveryPayloadMock: vi.fn(() => ({
+    version: 3,
+    algorithm: "Ed25519",
+    keyId: "test-ed25519-k1",
+    publicKeyFingerprint: "c".repeat(64),
+    signerRole: "BUYER",
+    signerHotelId: "grand-hyatt",
     nonce: "a".repeat(32),
-    aad: "test-hotel:test-time:test-transaction",
-    authTag: "b".repeat(64),
+    aad: "grand-hyatt:2026-12-11T00:00:00.000Z:LF-2612-001",
+    signedAt: "2026-12-11T00:00:00.000Z",
+    payloadDigest: "d".repeat(64),
+    signature: Buffer.alloc(64, 1).toString("base64"),
   })),
 }));
 
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 vi.mock("../lib/session", () => ({ getSessionUser: vi.fn() }));
-vi.mock("../utils/crypto", () => ({
-  generateDataHash: generateDataHashMock,
-  generateAuthenticatedSignature: generateAuthenticatedSignatureMock,
+vi.mock("../utils/digital-signature", () => ({
+  signDeliveryPayload: signDeliveryPayloadMock,
 }));
 vi.mock("../../lib/prisma", () => ({
   prisma: {
@@ -103,8 +109,7 @@ describe("delivery lock authorization & permanent lock", () => {
     });
 
     expect(result.success).toBe(false);
-    expect(generateDataHashMock).not.toHaveBeenCalled();
-    expect(generateAuthenticatedSignatureMock).not.toHaveBeenCalled();
+    expect(signDeliveryPayloadMock).not.toHaveBeenCalled();
   });
 
   it("denies the seller role before generating a signature", async () => {
@@ -115,8 +120,7 @@ describe("delivery lock authorization & permanent lock", () => {
     });
 
     expect(result.success).toBe(false);
-    expect(generateDataHashMock).not.toHaveBeenCalled();
-    expect(generateAuthenticatedSignatureMock).not.toHaveBeenCalled();
+    expect(signDeliveryPayloadMock).not.toHaveBeenCalled();
   });
 
   it("allows an authenticated buyer role to reach the lock operation and sets LOCKED", async () => {
@@ -131,9 +135,17 @@ describe("delivery lock authorization & permanent lock", () => {
             makeDbTransaction({
               status: "LOCKED",
               hashSignature: JSON.stringify({
+                version: 3,
+                algorithm: "Ed25519",
+                keyId: "test-ed25519-k1",
+                publicKeyFingerprint: "c".repeat(64),
+                signerRole: "BUYER",
+                signerHotelId: "grand-hyatt",
                 nonce: "a".repeat(32),
                 aad: "test",
-                authTag: "b".repeat(64),
+                signedAt: "2026-12-11T00:00:00.000Z",
+                payloadDigest: "d".repeat(64),
+                signature: Buffer.alloc(64, 1).toString("base64"),
               }),
             }),
           ),
@@ -148,7 +160,7 @@ describe("delivery lock authorization & permanent lock", () => {
 
     expect(result.success).toBe(true);
     expect(result.transaction?.status).toBe("LOCKED");
-    expect(generateAuthenticatedSignatureMock).toHaveBeenCalledTimes(1);
+    expect(signDeliveryPayloadMock).toHaveBeenCalledTimes(1);
   });
 
   it("blocks edits and deletes on LOCKED transactions", async () => {

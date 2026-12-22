@@ -1,0 +1,136 @@
+{
+  "generated_at": "2026-12-20T09:18:09.050182+00:00",
+  "mode": "tuned",
+  "events_scanned": 26,
+  "alerts_total": 6,
+  "by_rule": {
+    "DET-01": 1,
+    "DET-03": 1,
+    "DET-04": 4
+  },
+  "alerts": [
+    {
+      "rule_id": "DET-01",
+      "rule_name": "Brute-Force / Credential Stuffing on Auth Endpoint",
+      "severity": "HIGH",
+      "detected_at": "2026-12-20T09:17:31+00:00",
+      "src_ip": "172.18.0.1",
+      "match_count": 5,
+      "distinct_targets": null,
+      "sample_request_ids": [
+        "b85bf663033b3a34f07a5de699a76fc5",
+        "5cf061234b19e4b44007f3a17b6cdfa2",
+        "07a24c36441aa2feec2b7a77cf2ecc74",
+        "a0e5edffb126a85db9ff302d4ca70bee",
+        "a5309d7c00225fc121198fe83826521d"
+      ],
+      "sample_paths": [
+        "/api/auth/sign-in/email"
+      ],
+      "label_hint": null
+    },
+    {
+      "rule_id": "DET-03",
+      "rule_name": "IDOR / Object Enumeration Sweep",
+      "severity": "MEDIUM",
+      "detected_at": "2026-12-20T09:17:31+00:00",
+      "src_ip": "172.18.0.1",
+      "match_count": 4,
+      "distinct_targets": [
+        "/api/v1/items/cdemo00000000000000000001",
+        "/api/v1/items/cdemo00000000000000000002",
+        "/api/v1/items/cdemo00000000000000000003",
+        "/api/v1/items/cdemo00000000000000000004"
+      ],
+      "sample_request_ids": [
+        "f8b5793ba451e90c065d4d5bf38116d1",
+        "4d710f4c51938cd341c20e57c485085e",
+        "55f67bdd7960ee9b8ce1c9ad25584f69",
+        "e605eb0d75ab8f07ed6356081af226ad"
+      ],
+      "sample_paths": [
+        "/api/v1/items/cdemo00000000000000000001",
+        "/api/v1/items/cdemo00000000000000000002",
+        "/api/v1/items/cdemo00000000000000000003",
+        "/api/v1/items/cdemo00000000000000000004"
+      ],
+      "label_hint": null
+    },
+    {
+      "rule_id": "DET-04",
+      "rule_name": "Injection, Path Traversal, or Recon Scanner Probe",
+      "severity": "HIGH",
+      "detected_at": "2026-12-20T09:17:32+00:00",
+      "src_ip": "172.18.0.1",
+      "match_count": 1,
+      "matched_patterns": [
+        "/.env",
+        "nikto"
+      ],
+      "sample_request_ids": [
+        "a378e4dbb579151e5d21d7acb174a426"
+      ],
+      "sample_paths": [
+        "/.env"
+      ],
+      "label_hint": null
+    },
+    {
+      "rule_id": "DET-04",
+      "rule_name": "Injection, Path Traversal, or Recon Scanner Probe",
+      "severity": "HIGH",
+      "detected_at": "2026-12-20T09:17:32+00:00",
+      "src_ip": "172.18.0.1",
+      "match_count": 1,
+      "matched_patterns": [
+        "union%20select",
+        "nikto"
+      ],
+      "sample_request_ids": [
+        "7fc1aa503f598e4a245f4294e0e36363"
+      ],
+      "sample_paths": [
+        "/api/v1/products"
+      ],
+      "label_hint": null
+    },
+    {
+      "rule_id": "DET-04",
+      "rule_name": "Injection, Path Traversal, or Recon Scanner Probe",
+      "severity": "HIGH",
+      "detected_at": "2026-12-20T09:17:32+00:00",
+      "src_ip": "172.18.0.1",
+      "match_count": 1,
+      "matched_patterns": [
+        "../",
+        "nikto"
+      ],
+      "sample_request_ids": [
+        "fc776bf439e1d366139a31253f516ac8"
+      ],
+      "sample_paths": [
+        "/api/v1/products"
+      ],
+      "label_hint": null
+    },
+    {
+      "rule_id": "DET-04",
+      "rule_name": "Injection, Path Traversal, or Recon Scanner Probe",
+      "severity": "HIGH",
+      "detected_at": "2026-12-20T09:17:32+00:00",
+      "src_ip": "172.18.0.1",
+      "match_count": 1,
+      "matched_patterns": [
+        "wp-login.php",
+        "nikto"
+      ],
+      "sample_request_ids": [
+        "b2bfdc807d29411dc4a5e0235702b952"
+      ],
+      "sample_paths": [
+        "/wp-login.php"
+      ],
+      "label_hint": null
+    }
+  ]
+}

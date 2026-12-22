@@ -57,10 +57,33 @@ export async function daftarItemMilik(p: Pengguna): Promise<ItemMilik[]> {
   });
 }
 
+export async function cariItemPublik(q: string): Promise<ItemMilik[]> {
+  return prisma.product.findMany({
+    where: {
+      isActive: true,
+      ...(q
+        ? {
+            name: {
+              contains: q,
+              mode: "insensitive",
+            },
+          }
+        : {}),
+    },
+    orderBy: [{ createdAt: "desc" }, { id: "asc" }],
+    take: 50,
+    select: itemSelect,
+  });
+}
+
 export async function hapusItemMilik(
   p: Pengguna,
   id: string,
 ): Promise<{ count: number }> {
+  if (!boleh(p, "item:hapus")) {
+    throw new Error("Akses ditolak: hanya admin yang dapat menghapus item.");
+  }
+
   return prisma.product.deleteMany({
     where: {
       id,

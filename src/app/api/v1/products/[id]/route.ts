@@ -1,6 +1,8 @@
 import { revalidateTag } from "next/cache";
 import type { NextRequest } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { ambilSesi } from "@/lib/dal";
+import { boleh } from "@/lib/otorisasi";
 import { productIdSchema, productPatchSchema } from "@/lib/validations";
 import {
   conflictProblem,
@@ -9,6 +11,7 @@ import {
   notFoundProblem,
   parseIdParam,
   parseJsonBody,
+  problem,
   validationProblem,
 } from "@/lib/api/problem";
 import { getPrismaErrorCode, productSelect } from "@/lib/api/products";
@@ -48,6 +51,25 @@ export async function GET(request: NextRequest, context: ProductRouteContext) {
 
 export async function PATCH(request: NextRequest, context: ProductRouteContext) {
   const instance = getRequestPathname(request);
+  const p = await ambilSesi();
+  if (!p) {
+    return problem(
+      401,
+      "Unauthorized",
+      "Autentikasi diperlukan untuk mengubah produk.",
+      instance,
+    );
+  }
+
+  if (!boleh(p, "item:ubah")) {
+    return problem(
+      403,
+      "Forbidden",
+      "Hanya admin yang dapat mengubah produk.",
+      instance,
+    );
+  }
+
   const { id: rawId } = await context.params;
   const idResult = parseIdParam(rawId, productIdSchema, instance);
 
@@ -100,6 +122,25 @@ export async function DELETE(
   context: ProductRouteContext,
 ) {
   const instance = getRequestPathname(request);
+  const p = await ambilSesi();
+  if (!p) {
+    return problem(
+      401,
+      "Unauthorized",
+      "Autentikasi diperlukan untuk menghapus produk.",
+      instance,
+    );
+  }
+
+  if (!boleh(p, "item:hapus")) {
+    return problem(
+      403,
+      "Forbidden",
+      "Hanya admin yang dapat menghapus produk.",
+      instance,
+    );
+  }
+
   const { id: rawId } = await context.params;
   const idResult = parseIdParam(rawId, productIdSchema, instance);
 

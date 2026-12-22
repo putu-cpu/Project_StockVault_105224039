@@ -43,7 +43,7 @@ export async function buatItem(
   }
 
   if (!boleh(p, "item:buat")) {
-    return { error: "Anda tidak memiliki izin untuk membuat item." };
+    return { error: "Hanya admin yang dapat menambah item." };
   }
 
   const parsed = skemaBuatItem.safeParse({
@@ -76,6 +76,10 @@ export async function hapusItem(
   const p = await ambilSesi();
   if (!p) {
     return { error: "Autentikasi diperlukan. Silakan masuk terlebih dahulu." };
+  }
+
+  if (!boleh(p, "item:hapus")) {
+    return { error: "Hanya admin yang dapat menghapus item." };
   }
 
   const parsedId = cuidIdSchema.safeParse(formData.get("id"));

@@ -6,8 +6,11 @@ export type Pengguna = {
 };
 
 export const IZIN = {
-  "item:buat": ["PENGGUNA", "ADMIN"],
+  "item:buat": ["ADMIN"],
+  "item:ubah": ["ADMIN"],
+  "item:hapus": ["ADMIN"],
   "item:kelola-semua": ["ADMIN"],
+  "transaksi:lihat-riwayat": ["ADMIN"],
   "pengguna:lihat": ["ADMIN"],
   "pengguna:ubah-peran": ["ADMIN"],
 } as const satisfies Record<string, readonly Peran[]>;
